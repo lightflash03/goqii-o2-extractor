@@ -5,90 +5,129 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GOQii Smart O2 — Health Dashboard</title>
 <style>
-  :root { --bg:#0e1116; --panel:#161b24; --line:#273044; --fg:#e8edf6; --dim:#8f99ad;
-          --accent:#4f8cff; --accent2:#38d39f; --warn:#e0a53a; --bad:#e05656;
-          --deep:#7f5af0; --rem:#f0923a; }
+  :root { --bg:#0a0e17; --panel:rgba(22,28,40,.72); --panel-solid:#161c28; --line:rgba(255,255,255,.08);
+          --fg:#eef2fb; --dim:#94a0b8; --accent:#5b8cff; --accent2:#34e2a0; --warn:#ffb454;
+          --bad:#ff6b6b; --deep:#8b7bff; --rem:#ffa94d;
+          --card1:#5b8cff; --card2:#34e2a0; --card3:#8b7bff; --card4:#ffb454; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
-         background:var(--bg); color:var(--fg); }
-  header { padding:18px 26px; border-bottom:1px solid var(--line); background:#131720;
-           display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
-  h1 { font-size:18px; margin:0; display:flex; align-items:center; gap:10px; }
-  .pulse { width:9px;height:9px;border-radius:50%;background:var(--dim);display:inline-block; }
-  .pulse.live { background:var(--accent2); box-shadow:0 0 8px var(--accent2); animation:glow 1.6s infinite; }
-  @keyframes glow { 50% { box-shadow:0 0 2px var(--accent2); } }
-  .sub { color:var(--dim); font-size:12px; }
+         background:
+           radial-gradient(900px 500px at 15% -10%, rgba(91,140,255,.16), transparent 60%),
+           radial-gradient(800px 500px at 90% 0%, rgba(139,123,255,.14), transparent 55%),
+           radial-gradient(700px 700px at 50% 120%, rgba(52,226,160,.08), transparent 55%),
+           var(--bg); color:var(--fg); min-height:100vh; }
+  header { position:sticky; top:0; z-index:30; padding:14px 26px;
+           background:rgba(10,14,23,.82); backdrop-filter:blur(12px);
+           border-bottom:1px solid var(--line); display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  h1 { font-size:17px; margin:0; display:flex; align-items:center; gap:10px; letter-spacing:-.01em; }
+  .logo { width:30px;height:30px;border-radius:9px; display:grid;place-items:center;
+          background:linear-gradient(135deg,var(--accent),var(--deep)); font-size:16px; box-shadow:0 4px 14px rgba(91,140,255,.4); }
+  .pulse { width:8px;height:8px;border-radius:50%;background:var(--dim);display:inline-block; }
+  .pulse.live { background:var(--accent2); box-shadow:0 0 10px var(--accent2); animation:glow 1.5s infinite; }
+  @keyframes glow { 50% { box-shadow:0 0 3px var(--accent2); } }
+  .sub { color:var(--dim); font-size:11.5px; }
   .spacer { flex:1; }
-  .btn { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:9px 16px;
-         cursor:pointer; font-size:13px; font-weight:600; font-family:inherit; transition:.15s; }
-  .btn:hover { filter:brightness(1.12); }
-  .btn:disabled { opacity:.45; cursor:not-allowed; }
-  .btn.ghost { background:transparent; border:1px solid var(--line); color:var(--fg); font-weight:500; }
-  .btn.green { background:var(--accent2); color:#08231b; }
+  .btn { background:linear-gradient(135deg,var(--accent),#3a6ee0); color:#fff; border:0;
+         border-radius:10px; padding:9px 16px; cursor:pointer; font-size:13px; font-weight:600;
+         font-family:inherit; transition:.15s; box-shadow:0 4px 16px rgba(91,140,255,.3); }
+  .btn:hover { filter:brightness(1.1); transform:translateY(-1px); }
+  .btn:active { transform:translateY(0); }
+  .btn:disabled { opacity:.4; cursor:not-allowed; transform:none; box-shadow:none; }
+  .btn.ghost { background:rgba(255,255,255,.03); border:1px solid var(--line); color:var(--fg);
+               font-weight:500; box-shadow:none; }
+  .btn.green { background:linear-gradient(135deg,var(--accent2),#0fb981); color:#06251b; box-shadow:0 4px 16px rgba(52,226,160,.35); }
   .btn.small { padding:5px 10px; font-size:11px; }
-  .wrap { padding:20px 26px; max-width:1100px; margin:0 auto; }
-  #status { font-size:13px; margin-bottom:16px; color:var(--dim); }
+  .wrap { padding:24px 26px 40px; max-width:1120px; margin:0 auto; }
+  #status { font-size:13px; margin-bottom:18px; color:var(--dim); }
 
-  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:18px; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
-  .card .k { color:var(--dim); font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
-  .card .v { font-size:24px; font-weight:700; margin-top:5px; }
-  .card .u { font-size:11px; color:var(--dim); margin-top:2px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; margin-bottom:20px; }
+  .card { position:relative; overflow:hidden; background:var(--panel); backdrop-filter:blur(8px);
+          border:1px solid var(--line); border-radius:16px; padding:16px 18px; transition:.2s; }
+  .card:hover { transform:translateY(-3px); border-color:rgba(255,255,255,.18); }
+  .card::before { content:""; position:absolute; top:-40%; right:-30%; width:130px; height:130px;
+                  border-radius:50%; filter:blur(30px); opacity:.35; }
+  .card.c1::before{ background:var(--card1);} .card.c2::before{background:var(--card2);}
+  .card.c3::before{ background:var(--card3);} .card.c4::before{background:var(--card4);}
+  .card .k { color:var(--dim); font-size:10.5px; text-transform:uppercase; letter-spacing:.07em; }
+  .card .v { font-size:26px; font-weight:800; margin-top:6px; letter-spacing:-.02em; }
+  .card .u { font-size:11px; color:var(--dim); margin-top:3px; }
 
-  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
   @media (max-width:880px){ .grid { grid-template-columns:1fr; } }
-  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
-  .panel h2 { margin:0 0 12px; font-size:12px; text-transform:uppercase; letter-spacing:.08em;
+  .panel { background:var(--panel); backdrop-filter:blur(8px); border:1px solid var(--line);
+           border-radius:16px; padding:18px; }
+  .panel h2 { margin:0 0 14px; font-size:11.5px; text-transform:uppercase; letter-spacing:.09em;
               color:var(--dim); display:flex; justify-content:space-between; align-items:center; }
 
   /* steps bars */
-  .barwrap { margin-bottom:10px; }
-  .bars { display:flex; align-items:flex-end; gap:3px; height:110px; }
-  .bar { flex:1; background:linear-gradient(180deg,var(--accent),#2b5fd1); border-radius:3px 3px 0 0; position:relative; }
-  .bar:hover { filter:brightness(1.2); }
-  .axis { display:flex; gap:3px; margin-top:3px; }
-  .axis span { flex:1; text-align:center; font-size:9px; color:var(--dim); }
+  .barwrap { margin-bottom:12px; }
+  .bars { display:flex; align-items:flex-end; gap:3px; height:116px; }
+  .bar { flex:1; background:linear-gradient(180deg,#6ea0ff,#2b5fd1); border-radius:4px 4px 0 0;
+         position:relative; transition:.25s; animation:grow .5s ease backwards; }
+  .bar:hover { filter:brightness(1.25); transform:scaleY(1.02); }
+  .bar[data-active] { background:linear-gradient(180deg,var(--accent2),#0fb981); }
+  @keyframes grow { from { height:0 !important; } }
+  .axis { display:flex; gap:3px; margin-top:4px; }
+  .axis span { flex:1; text-align:center; font-size:8.5px; color:var(--dim); }
 
   table { border-collapse:collapse; width:100%; font-size:12.5px; }
-  th,td { text-align:left; padding:6px 9px; border-bottom:1px solid var(--line); white-space:nowrap; }
-  th { color:var(--dim); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+  th,td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--dim); font-weight:600; font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; }
   tr:last-child td { border-bottom:none; }
+  tbody tr { transition:.12s; }
+  tbody tr:hover { background:rgba(255,255,255,.03); }
   .up { color:var(--accent2); }
 
-  .sleep-item { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:8px; }
-  .sleep-item .t { font-size:12px; margin-bottom:6px; }
-  .hypno { display:flex; height:26px; border-radius:5px; overflow:hidden; gap:1px; }
-  .seg { height:100%; }
-  .st2{background:var(--accent);} .st3{background:var(--deep);}
-  .st6{background:var(--rem);} .st12{background:var(--bad);} .st0{background:#262e42;}
-  .legend { display:flex; gap:14px; font-size:11px; color:var(--dim); margin-top:8px; flex-wrap:wrap; }
-  .legend i { display:inline-block; width:10px;height:10px;border-radius:2px; margin-right:5px; vertical-align:-1px; }
+  .sleep-item { background:rgba(255,255,255,.02); border:1px solid var(--line); border-radius:12px;
+                padding:12px 14px; margin-bottom:10px; transition:.15s; }
+  .sleep-item:hover { border-color:rgba(255,255,255,.16); }
+  .sleep-item .t { font-size:12.5px; margin-bottom:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .chip { background:linear-gradient(135deg,rgba(139,123,255,.25),rgba(91,140,255,.2));
+          border:1px solid rgba(139,123,255,.3); color:#d5cdfa; font-size:11px; font-weight:600;
+          padding:2px 9px; border-radius:20px; }
+  .hypno { display:flex; height:28px; border-radius:6px; overflow:hidden; gap:1px;
+           box-shadow:inset 0 0 0 1px rgba(255,255,255,.05); }
+  .seg { height:100%; transition:.2s; }
+  .seg:hover { filter:brightness(1.25); }
+  .st2{background:#3d8bff;} .st3{background:#8b7bff;}
+  .st6{background:#ffa94d;} .st12{background:#ff6b6b;} .st0{background:#232c40;}
+  .stagedetail { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .lg { font-size:10.5px; padding:2px 8px; border-radius:6px; font-weight:600; }
+  .lg-light{ background:rgba(61,139,255,.18); color:#9cc3ff; }
+  .lg-deep{ background:rgba(139,123,255,.18); color:#c6bfff; }
+  .lg-rem{ background:rgba(255,169,77,.16); color:#ffce9a; }
+  .lg-awake{ background:rgba(255,107,107,.16); color:#ffb3b3; }
+  .legend { display:flex; gap:14px; font-size:11px; color:var(--dim); margin-top:10px; flex-wrap:wrap; }
+  .legend i { display:inline-block; width:10px;height:10px;border-radius:3px; margin-right:5px; vertical-align:-1px; }
 
   .empty { color:var(--dim); font-size:12px; padding:16px; text-align:center; }
   .rawbox { max-height:200px; overflow:auto; font-family:ui-monospace,Menlo,monospace;
-            font-size:11px; white-space:pre-wrap; word-break:break-all; }
-  .rx{color:var(--accent);} .tx{color:var(--warn);}
-  .menu { position:absolute; right:0; top:calc(100%+4px); background:var(--panel2,#1c2230);
-          border:1px solid var(--line); border-radius:8px; overflow:hidden; min-width:230px;
-          box-shadow:0 8px 24px rgba(0,0,0,.5); z-index:20; }
-  .mi { display:block; width:100%; text-align:left; padding:10px 14px; background:none;
+            font-size:11px; white-space:pre-wrap; word-break:break-all; line-height:1.5; }
+  .rx{color:#6ea0ff;} .tx{color:var(--warn);}
+  .menu { position:absolute; right:0; top:calc(100%+6px); background:var(--panel-solid,#1c2230);
+          border:1px solid var(--line); border-radius:10px; overflow:hidden; min-width:240px;
+          box-shadow:0 12px 32px rgba(0,0,0,.55); z-index:40; }
+  .mi { display:block; width:100%; text-align:left; padding:11px 14px; background:none;
         border:none; color:var(--fg); font-size:12.5px; cursor:pointer; font-family:inherit; }
-  .mi:hover { background:var(--line); }
-  .daypick { display:flex; align-items:center; gap:6px; margin:0 0 10px; }
-  .daypick button { background:var(--panel2); border:1px solid var(--line); color:var(--fg);
-        border-radius:6px; padding:2px 9px; cursor:pointer; font-size:12px; }
-  .daypick select { background:var(--panel2); border:1px solid var(--line); color:var(--fg);
-        border-radius:6px; padding:3px 6px; font-size:12px; font-family:inherit; }
-  .foot { margin-top:18px; color:var(--dim); font-size:11px; line-height:1.6; }
-  .toast { position:fixed; bottom:20px; right:20px; background:var(--accent2); color:#08231b;
-           padding:11px 16px; border-radius:8px; font-size:13px; font-weight:600; opacity:0;
-           transition:.3s; pointer-events:none; z-index:50; }
-  .toast.show { opacity:1; }
+  .mi:hover { background:rgba(255,255,255,.05); }
+  .daypick { display:flex; align-items:center; gap:7px; margin:0 0 12px; }
+  .daypick button { background:rgba(255,255,255,.04); border:1px solid var(--line); color:var(--fg);
+        border-radius:8px; padding:3px 11px; cursor:pointer; font-size:12px; transition:.12s; }
+  .daypick button:hover { background:rgba(255,255,255,.1); }
+  .daypick select { background:var(--panel-solid); border:1px solid var(--line); color:var(--fg);
+        border-radius:8px; padding:4px 8px; font-size:12px; font-family:inherit; max-width:200px; }
+  .foot { margin-top:22px; color:var(--dim); font-size:11px; line-height:1.7; padding:0 4px; }
+  .foot code { background:rgba(255,255,255,.06); padding:1px 5px; border-radius:4px; }
+  .toast { position:fixed; bottom:22px; right:22px; background:var(--accent2); color:#06251b;
+           padding:12px 18px; border-radius:12px; font-size:13px; font-weight:600; opacity:0;
+           transform:translateY(8px); transition:.3s; pointer-events:none; z-index:60;
+           box-shadow:0 8px 28px rgba(52,226,160,.4); }
+  .toast.show { opacity:1; transform:translateY(0); }
 </style>
 </head>
 <body>
 <header>
-  <h1><span class="pulse" id="pulse"></span> GOQii Smart O2</h1>
+  <h1><span class="logo">🫀</span> GOQii Smart O2 <span class="pulse" id="pulse"></span></h1>
   <span class="sub">Health dashboard · live BLE · runs 100% in your browser</span>
   <div class="spacer"></div>
   <button id="conn" class="btn">Connect watch</button>
@@ -108,10 +147,10 @@
   <div id="status">Not connected. Wake your watch (raise wrist / tap screen), then Connect.</div>
 
   <div class="cards" id="cards">
-    <div class="card"><div class="k">Steps today</div><div class="v">—</div><div class="u" id="c_steps"></div></div>
-    <div class="card"><div class="k">Heart rate</div><div class="v">—</div><div class="u" id="c_hr"></div></div>
-    <div class="card"><div class="k">Sleep · last night</div><div class="v">—</div><div class="u" id="c_sleep"></div></div>
-    <div class="card"><div class="k">Records</div><div class="v">—</div><div class="u" id="c_rec"></div></div>
+    <div class="card c1"><div class="k">👟 Steps · today</div><div class="v">—</div><div class="u" id="c_steps"></div></div>
+    <div class="card c2"><div class="k">🫀 Heart rate</div><div class="v">—</div><div class="u" id="c_hr"></div></div>
+    <div class="card c3"><div class="k">🛌 Sleep · last night</div><div class="v">—</div><div class="u" id="c_sleep"></div></div>
+    <div class="card c4"><div class="k">📊 Records loaded</div><div class="v">—</div><div class="u" id="c_rec"></div></div>
   </div>
 
   <div class="grid">
@@ -164,6 +203,9 @@ const CHR = "00002a19-0000-1000-8000-00805f9b34fb";
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
 const num = n => (n||0).toLocaleString("en-IN");
+// minutes -> "8h 15m"
+const hm = m => { m=Math.round(m||0); const h=Math.floor(m/60), mm=m%60;
+  return h?`${h}h ${mm}m`:`${mm}m`; };
 
 let device, server, char, connBtn, syncBtn;
 let rawCount = 0;
@@ -329,12 +371,14 @@ function renderSleep(){
     const total=n.segs.reduce((a,s)=>a+s.t,0)||1;
     let bars="";
     for(const s of n.segs){ const w=Math.max(1.5,Math.round(s.t/total*100));
-      bars+=`<div class="seg st${s.st}" style="width:${w}%"></div>`; }
+      bars+=`<div class="seg st${s.st}" title="${s.st===2?"light":s.st===3?"deep":s.st===6?"REM":"awake"}: ${s.t} min" style="width:${w}%"></div>`; }
     html+=`<div class="sleep-item"><div class="t"><b>${n.start}</b> → <b>${n.end}</b>
-        <span style="color:var(--dim)">· ${Math.round(n.total)} min</span></div>
+        <span class="chip">💤 ${hm(n.total)}</span></div>
         <div class="hypno">${bars}</div>
-        <div style="font-size:11px;color:var(--dim);margin-top:5px;">light ${n.light.toFixed(1)}h
-        · deep ${n.deep.toFixed(1)}h · REM ${n.rem.toFixed(1)}h · awake ${n.awake.toFixed(1)}h</div></div>`;
+        <div class="stagedetail">${n.light?`<span class="lg lg-light">🕯 light ${hm(n.light*60)}</span>`:""}
+        ${n.deep?`<span class="lg lg-deep">🌙 deep ${hm(n.deep*60)}</span>`:""}
+        ${n.rem?`<span class="lg lg-rem">🧠 REM ${hm(n.rem*60)}</span>`:""}
+        ${n.awake?`<span class="lg lg-awake">🌅 awake ${hm(n.awake*60)}</span>`:""}</div></div>`;
   }
   el.innerHTML=html;
 }
@@ -357,7 +401,7 @@ function refreshSummary(){
   first.textContent = lastStep ? num(lastStep.steps) : "—";
   const v2 = $("cards").querySelectorAll(".v");
   v2[1].textContent = lastHr ? lastHr.avg+" bpm" : "—";
-  v2[2].textContent = lastNight ? Math.round(lastNight.total)+" min" : "—";
+  v2[2].textContent = lastNight ? hm(lastNight.total) : "—";
   v2[3].textContent = (steps.length+hr.length+sleep.length)||"—";
 }
 function renderAll(){ renderSteps(); renderSleep(); renderHR(); refreshSummary(); }
@@ -391,11 +435,13 @@ function setConnected(on){ connBtn.disabled=on; syncBtn.disabled=!on; $("exportB
 
 let lastFrameAt=0;
 function bumpRx(){ lastFrameAt=Date.now(); }
-// wait until the watch is quiet for `quietMs` (max cap) — captures the full
-// data stream instead of a fixed dwell that could truncate it.
-async function waitQuiet(quietMs, capMs=7000){
-  const start=Date.now();
-  while(Date.now()-lastFrameAt < quietMs && Date.now()-start < capMs) await sleep(90);
+// The watch streams a whole day's data in one dense <0.2s burst, then PAUSES
+// while assembling the next day/chunk. So we must NOT time out on a short
+// silence (that's the "only today" bug). Instead: wait a fixed generous dwell
+// per datatype (mirroring the working Python: 4s + final 30s drain), so the
+// full multi-day burst is captured before we move to the next datatype.
+async function waitQuiet(dwellMs, capMs){
+  await sleep(Math.max(dwellMs, Math.min(capMs, 6000)));
 }
 
 $("sync").onclick = async ()=>{
@@ -404,13 +450,15 @@ $("sync").onclick = async ()=>{
   for(const [name,n,c] of SYNC_TYPES){
     logTx(Uint8Array.from([0x44,0x53,0x59,0x4e,0x20,0x2b,n]));   // "DSYN +n"
     try{
-      await char.writeValue(dataSyn(n)); await sleep(400);
+      await char.writeValue(dataSyn(n)); await sleep(1200);   // wait for 0x81 handshake
       const before=lastFrameAt;
       const f=query(c); await char.writeValue(f); logTx(f);
-      await waitQuiet(700, 7000);           // wait until stream pauses
+      await waitQuiet(4500, 7000);          // generous dwell — captures the whole burst
       if(lastFrameAt===before) console.warn(name+": no data");
     }catch(e){ console.warn(name,e); }
   }
+  // final drain: some types trickle remaining chunks after their query dwell
+  await waitQuiet(3000, 5000);
   setStatus("Sync complete — decoding…","ok");
   renderAll();
   setStatus("Done. Sync again anytime, or connect a fresh watch.","ok");
