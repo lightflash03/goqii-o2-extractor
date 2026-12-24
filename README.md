@@ -11,6 +11,21 @@ protocol here was recovered by decompiling the official GOQii Android app
 
 Built on a Windows host with a USB Bluetooth adapter (bleak / WinRT).
 
+## Browser app (Web Bluetooth)
+
+There's also a **100% in-browser reader** that talks to the watch directly over
+Web Bluetooth — no Python, no install, no data leaving your machine:
+
+**https://lightflash03.github.io/goqii-o2-extractor/**
+
+- Requires Chrome/Edge on desktop or Android (Web Bluetooth needs a secure
+  HTTPS context, which GitHub Pages provides).
+- Click *Connect watch*, approve the Bluetooth picker, then *Sync all data* to
+  see live raw frames on the left and decoded steps/sleep/HR on the right.
+- Source: `web/index.html` (served from `docs/`). The decode logic is
+  byte-for-byte the same as the Python CLI — validated in `verify_js.mjs`
+  against a real capture.
+
 ## Status
 
 | Data                | Status                                  |
