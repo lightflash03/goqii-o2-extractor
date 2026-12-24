@@ -3,233 +3,372 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GOQii Smart O2 — On-device Reader</title>
+<title>GOQii Smart O2 — Health Dashboard</title>
 <style>
-  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --fg:#e6e8ee; --dim:#8b93a5;
-          --accent:#4f8cff; --ok:#3fb96b; --warn:#e0a53a; }
+  :root { --bg:#0e1116; --panel:#161b24; --line:#273044; --fg:#e8edf6; --dim:#8f99ad;
+          --accent:#4f8cff; --accent2:#38d39f; --warn:#e0a53a; --bad:#e05656;
+          --deep:#7f5af0; --rem:#f0923a; }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-         background:var(--bg); color:var(--fg); font-size:13px; }
-  header { padding:16px 22px; border-bottom:1px solid var(--line);
-           display:flex; align-items:center; gap:14px; flex-wrap:wrap; background:var(--panel);}
-  h1 { font-size:16px; margin:0; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+         background:var(--bg); color:var(--fg); }
+  header { padding:18px 26px; border-bottom:1px solid var(--line); background:#131720;
+           display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  h1 { font-size:18px; margin:0; display:flex; align-items:center; gap:10px; }
+  .pulse { width:9px;height:9px;border-radius:50%;background:var(--dim);display:inline-block; }
+  .pulse.live { background:var(--accent2); box-shadow:0 0 8px var(--accent2); animation:glow 1.6s infinite; }
+  @keyframes glow { 50% { box-shadow:0 0 2px var(--accent2); } }
   .sub { color:var(--dim); font-size:12px; }
-  .btn { background:var(--accent); color:#fff; border:0; border-radius:6px;
-         padding:8px 14px; cursor:pointer; font-size:13px; font-family:inherit; }
-  .btn:hover { filter:brightness(1.1); }
-  .btn:disabled { opacity:.5; cursor:not-allowed; }
-  .btn.ghost { background:transparent; border:1px solid var(--line); color:var(--fg); }
-  #status { color:var(--dim); font-size:12px; }
-  main { display:grid; grid-template-columns:1fr 1fr; gap:14px; padding:18px 22px; }
-  @media (max-width:900px){ main { grid-template-columns:1fr; } }
-  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px;
-           padding:14px; min-height:200px; overflow:auto; }
-  .panel h2 { margin:0 0 10px; font-size:13px; text-transform:uppercase;
-              letter-spacing:.05em; color:var(--dim); }
-  .raw { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.5; }
-  .rx { color:var(--accent); }
-  .tx { color:var(--warn); }
-  .bad { color:#e05656; }
-  table { border-collapse:collapse; width:100%; }
-  th,td { text-align:left; padding:3px 8px; border-bottom:1px solid var(--line); }
-  th { color:var(--dim); font-weight:normal; }
-  .dim { color:var(--dim); }
-  .hint { color:var(--dim); font-size:12px; margin-top:8px; }
+  .spacer { flex:1; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:9px 16px;
+         cursor:pointer; font-size:13px; font-weight:600; font-family:inherit; transition:.15s; }
+  .btn:hover { filter:brightness(1.12); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .btn.ghost { background:transparent; border:1px solid var(--line); color:var(--fg); font-weight:500; }
+  .btn.green { background:var(--accent2); color:#08231b; }
+  .btn.small { padding:5px 10px; font-size:11px; }
+  .wrap { padding:20px 26px; max-width:1100px; margin:0 auto; }
+  #status { font-size:13px; margin-bottom:16px; color:var(--dim); }
+
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:18px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .card .k { color:var(--dim); font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+  .card .v { font-size:24px; font-weight:700; margin-top:5px; }
+  .card .u { font-size:11px; color:var(--dim); margin-top:2px; }
+
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:880px){ .grid { grid-template-columns:1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .panel h2 { margin:0 0 12px; font-size:12px; text-transform:uppercase; letter-spacing:.08em;
+              color:var(--dim); display:flex; justify-content:space-between; align-items:center; }
+
+  /* steps bars */
+  .barwrap { margin-bottom:10px; }
+  .bars { display:flex; align-items:flex-end; gap:3px; height:110px; }
+  .bar { flex:1; background:linear-gradient(180deg,var(--accent),#2b5fd1); border-radius:3px 3px 0 0; position:relative; }
+  .bar:hover { filter:brightness(1.2); }
+  .axis { display:flex; gap:3px; margin-top:3px; }
+  .axis span { flex:1; text-align:center; font-size:9px; color:var(--dim); }
+
+  table { border-collapse:collapse; width:100%; font-size:12.5px; }
+  th,td { text-align:left; padding:6px 9px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--dim); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+  tr:last-child td { border-bottom:none; }
+  .up { color:var(--accent2); }
+
+  .sleep-item { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:8px; }
+  .sleep-item .t { font-size:12px; margin-bottom:6px; }
+  .hypno { display:flex; height:26px; border-radius:5px; overflow:hidden; gap:1px; }
+  .seg { height:100%; }
+  .st2{background:var(--accent);} .st3{background:var(--deep);}
+  .st6{background:var(--rem);} .st12{background:var(--bad);} .st0{background:#262e42;}
+  .legend { display:flex; gap:14px; font-size:11px; color:var(--dim); margin-top:8px; flex-wrap:wrap; }
+  .legend i { display:inline-block; width:10px;height:10px;border-radius:2px; margin-right:5px; vertical-align:-1px; }
+
+  .empty { color:var(--dim); font-size:12px; padding:16px; text-align:center; }
+  .rawbox { max-height:200px; overflow:auto; font-family:ui-monospace,Menlo,monospace;
+            font-size:11px; white-space:pre-wrap; word-break:break-all; }
+  .rx{color:var(--accent);} .tx{color:var(--warn);}
+  .foot { margin-top:18px; color:var(--dim); font-size:11px; line-height:1.6; }
+  .toast { position:fixed; bottom:20px; right:20px; background:var(--accent2); color:#08231b;
+           padding:11px 16px; border-radius:8px; font-size:13px; font-weight:600; opacity:0;
+           transition:.3s; pointer-events:none; z-index:50; }
+  .toast.show { opacity:1; }
 </style>
 </head>
 <body>
 <header>
-  <h1>⌚ GOQii Smart O2 — Reader</h1>
-  <span class="sub">runs 100% in your browser. No data leaves your machine.</span>
-  <div style="flex:1"></div>
-  <button id="connect" class="btn">Connect watch</button>
-  <button id="sync" class="btn ghost" disabled>Sync all data</button>
+  <h1><span class="pulse" id="pulse"></span> GOQii Smart O2</h1>
+  <span class="sub">Health dashboard · live BLE · runs 100% in your browser</span>
+  <div class="spacer"></div>
+  <button id="conn" class="btn">Connect watch</button>
+  <button id="sync" class="btn green" disabled>Sync all data</button>
   <button id="clear" class="btn ghost">Clear</button>
 </header>
-<div style="padding:0 22px"><span id="status">Not connected. Wake your watch (raise wrist / tap screen), then Connect.</span></div>
-<main>
-  <div class="panel">
-    <h2>Raw bytes (BLE frames)</h2>
-    <div id="raw" class="raw"></div>
+
+<div class="wrap">
+  <div id="status">Not connected. Wake your watch (raise wrist / tap screen), then Connect.</div>
+
+  <div class="cards" id="cards">
+    <div class="card"><div class="k">Steps today</div><div class="v">—</div><div class="u" id="c_steps"></div></div>
+    <div class="card"><div class="k">Heart rate</div><div class="v">—</div><div class="u" id="c_hr"></div></div>
+    <div class="card"><div class="k">Sleep · last night</div><div class="v">—</div><div class="u" id="c_sleep"></div></div>
+    <div class="card"><div class="k">Records</div><div class="v">—</div><div class="u" id="c_rec"></div></div>
   </div>
-  <div class="panel">
-    <h2>Decoded data</h2>
-    <div id="decoded"></div>
-    <div id="inctrls" style="margin-top:10px;"></div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2><span>Steps</span></h2>
+      <div id="stepchart" class="barwrap"><div class="empty">No steps yet.</div></div>
+      <table id="steptbl"><thead><tr><th>Date</th><th>Steps</th><th>kcal</th><th>km</th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <div class="panel">
+      <h2><span>Sleep stages</span></h2>
+      <div id="sleep"><div class="empty">No sleep yet.</div></div>
+      <div class="legend">
+        <span><i style="background:var(--accent)"></i>light</span>
+        <span><i style="background:var(--deep)"></i>deep</span>
+        <span><i style="background:var(--rem)"></i>REM</span>
+        <span><i style="background:var(--bad)"></i>awake</span>
+      </div>
+    </div>
   </div>
-</main>
+
+  <div class="grid" style="margin-top:14px;">
+    <div class="panel">
+      <h2><span>Heart rate history</span></h2>
+      <table id="hrtbl"><thead><tr><th>Date</th><th>Readings</th><th>Min</th><th>Max</th><th>Avg</th></tr></thead><tbody></tbody></table>
+    </div>
+    <div class="panel">
+      <h2><span>Raw bytes (BLE frames)</span></h2>
+      <div id="raw" class="rawbox dim">No frames yet.</div>
+    </div>
+  </div>
+
+  <div class="foot">
+    Steps = 24 hourly buckets/day · Sleep stage codes 2=light,3=deep,6=REM,12=awake ·
+    HR = physiological filter 30–220 bpm. Protocol reverse-engineered from the vendor app
+    for interoperability &amp; data ownership on your own device (see PROTOCOL.md).
+  </div>
+</div>
+<div class="toast" id="toast"></div>
 
 <script>
 "use strict";
-const SVC = "0000180f-0000-1000-8000-00805f9b34fb"; // battery service = data channel
+const SVC = "0000180f-0000-1000-8000-00805f9b34fb";
 const CHR = "00002a19-0000-1000-8000-00805f9b34fb";
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const num = n => (n||0).toLocaleString("en-IN");
 
 let device, server, char, connBtn, syncBtn;
+let rawCount = 0;
 
+/* ── frame builders (mirror com.blesdk.CmdManager) ── */
 function crc(b){ let s=0; for(const x of b) s+=x; return s&0xFF; }
-function getFrame(arr){ arr[4]=arr.length-5; const out=arr.slice(); out.push(crc(out)); return new Uint8Array(out); }
-function query(cmd3){ return getFrame([cmd3[0],cmd3[1],cmd3[2],0,2,0,0]); }
+function getFrame(a){ a[4]=a.length-5; const o=a.slice(); o.push(crc(o)); return new Uint8Array(o); }
+function query(c){ return getFrame([c[0],c[1],c[2],0,2,0,0]); }
 function dataSyn(n){ return getFrame([0x55,4,1,0,3,0,0,n]); }
 function toHex(b){ return Array.from(b).map(x=>x.toString(16).padStart(2,"0")).join(""); }
 
 const SYNC_TYPES = [
-  ["steps", 1,  query([0x55,4,0x02]), 0x82],
-  ["sleep", 2,  query([0x55,4,0x03]), 0x83],
-  ["hr",    3,  query([0x55,4,0x04]), 0x84],
-  ["gps",   5,  query([0x55,4,0x06]), 0x86],
-  ["spo2",  6,  query([0x55,4,0x0c]), 0x90],
-  ["stress",7,  query([0x55,4,0x0f]), 0x8f],
-  ["hrv2",  9,  query([0x55,4,0x13]), 0x92],
+  ["steps",  1, [0x55,4,0x02]],
+  ["sleep",  2, [0x55,4,0x03]],
+  ["hr",     3, [0x55,4,0x04]],
+  ["gps",    5, [0x55,4,0x06]],
+  ["spo2",   6, [0x55,4,0x0c]],
+  ["stress", 7, [0x55,4,0x0f]],
+  ["hrv2",   9, [0x55,4,0x13]],
 ];
+const INFO_Q = [[0x55,1,2],[0x55,1,3],[0x55,1,12],[0x55,1,7]];
 
-const $ = id => document.getElementById(id);
-const rawEl=$("raw"), decEl=$("decoded"), statusEl=$("status");
-
-function setStatus(msg, cls){ statusEl.textContent = msg; statusEl.style.color =
-  cls==="ok" ? "var(--ok)" : cls==="warn" ? "var(--warn)" : cls==="bad" ? "#e05656" : "var(--dim)"; }
-function log(kind, hex){ const el=document.createElement("div"); el.className=kind; el.textContent=hex;
-  rawEl.appendChild(el); rawEl.scrollTop=rawEl.scrollHeight; }
-
-// ── per-sub chunk buffer: rebuild fragmented (bit15) records ──
-const chunks = {}; // sub -> accumulated bytes
+/* ── THE single accumulator: NEVER fragment on continuation flags ──
+   Just keep ALL payload bytes per sub and split on fe-fe-fe-fe-fe markers,
+   exactly like the Python decoder. Fixes the garbage-year bug. */
+const blobs = {};   // sub -> accumulated payload bytes
+const MARK = [254,254,254,254,254];
 function onFrame(buf){
-  const hex=toHex(buf); log("rx", hex);
-  if(buf.length<7 || buf[0]!==0x55) return;
-  const sub=buf[2];
-  if(sub===0x81) return; // ack
-  const flags=(buf[5]<<8)|buf[6];
-  const cont=!!(flags&0x8000);
-  const payload=buf.slice(7,-1); // strip header + crc
-  chunks[sub] = chunks[sub] ? append(chunks[sub], payload) : concatStartMarker(payload);
-  if(!cont){ try{ decode(sub, chunks[sub]); }catch(e){ console.warn(e); } delete chunks[sub]; }
+  if(buf.length<4) return;
+  logRx(buf);
+  if(buf[0]!==0x55) return;
+  if(buf.length>9 && buf[1]===4){           // data frame
+    const sub=buf[2];
+    const payload=buf.subarray(7, buf.length-1);
+    blobs[sub] = blobs[sub] ? cat(blobs[sub], payload) : new Uint8Array(payload);
+  }
+  rawCount++;
 }
-function concatStartMarker(pl){ // a fresh record may lead with fe fe fe fe fe; keep as-is
-  return pl.slice(); }
-function append(a,b){ const r=new Uint8Array(a.length+b.length); r.set(a); r.set(b); return r; }
+function cat(a,b){ const r=new Uint8Array(a.length+b.length); r.set(a); r.set(b); return r; }
 
-// ── split on fe fe fe fe fe ──
 function splitUnits(blob){
-  const out=[]; let cur=[]; const m=[254,254,254,254,254];
-  let i=0;
+  const out=[]; let cur=[]; let i=0;
   while(i<blob.length){
-    if(matches(blob,i,m)){ if(cur.length) out.push(new Uint8Array(cur)); cur=[]; i+=5; }
+    if(markerAt(blob,i)){ if(cur.length) out.push(new Uint8Array(cur)); cur=[]; i+=5; }
     else { cur.push(blob[i]); i++; }
   }
   if(cur.length) out.push(new Uint8Array(cur));
   return out;
 }
-function matches(b,i,m){ for(let k=0;k<m.length;k++) if(i+k>=b.length || b[i+k]!==m[k]) return false; return true; }
+function markerAt(b,i){ for(let k=0;k<5;k++) if(i+k>=b.length||b[i+k]!==MARK[k]) return false; return true; }
 function hexInt(b,i,n){ return parseInt(toHex(b.subarray(i,i+n)),16)||0; }
-function zigzagBig(v){ return (v % 2 === 0) ? v/2 : -((v+1)/2); }
-function getVarint(b,i){ let j=i; while(j<b.length && (b[j]&0x80)!==0) j++;
+
+/* varint — 5-byte safe (Math.pow, not 32-bit <<) */
+function zigzagV(v){ return (v % 2 === 0) ? v/2 : -((v+1)/2); }
+function getVarint(b,i){
+  let j=i; while(j<b.length && (b[j]&0x80)!==0) j++;
   if(j>=b.length) return [j,0];
-  if(i===j) return [j,zigzagBig(b[i])];
-  let v=0; for(let k=i;k<=j;k++) v += (b[k]&0x7f) * Math.pow(2, 7*(k-i));
-  return [j,zigzagBig(v)]; }
-
-function decode(sub, blob){
-  const units=splitUnits(blob);
-  if(sub===0x82) renderSteps(units);
-  else if(sub===0x83) renderSleep(units);
-  else if(sub===0x84) renderHR(units);
-  else if(sub===0x94) renderSpo2(units);
-  else logDecoded(`recv sub 0x${sub.toString(16)}: ${units.length} unit(s), ${blob.length} bytes`);
+  if(i===j) return [j,zigzagV(b[i])];
+  let v=0; for(let k=i;k<=j;k++) v += (b[k]&0x7f)*Math.pow(2,7*(k-i));
+  return [j,zigzagV(v)];
 }
+function dumpDate(y,mo,d){ if(y<1999||y>2100||mo<1||mo>12||d<1||d>31) return null;
+  return `${y}-${String(mo).padStart(2,"0")}-${String(d).padStart(2,"0")}`; }
 
-function stamp(d){ return d.getFullYear()+"-"+(d.getMonth()+1).toString().padStart(2,"0")+"-"+d.getDate().toString().padStart(2,"0"); }
-
-function renderSteps(units){
-  let html="<table><tr><th>Date</th><th>Steps</th><th>kcal</th><th>km</th><th>Hourly (6-21h)</th></tr>";
-  for(const u of units){
+/* ── decoders ── */
+function decodeSteps(){
+  const b=blobs[0x82]; if(!b) return [];
+  const days=[];
+  for(const u of splitUnits(b)){
     if(u.length<5) continue;
-    const y=2000+u[0], mo=u[1], d=u[2]; const body=u.subarray(5);
+    const y=2000+u[0], mo=u[1], d=u[2];
+    const date=dumpDate(y,mo,d); if(!date) continue;    // drop garbage-year rows
+    const body=u.subarray(5);
     let steps=0,cal=0,dist=0, prof=[];
     const n=Math.floor(body.length/6);
     for(let k=0;k<n;k++){ const s=hexInt(body,k*6,2), c=hexInt(body,k*6+2,2), ds=hexInt(body,k*6+4,2);
-      steps+=s;cal+=c;dist+=ds; prof.push(s||"."); }
-    html+=`<tr><td>${y}-${mo}-${d}</td><td>${steps}</td><td>${cal}</td><td>${(dist/1000).toFixed(2)}</td><td class="dim">${prof.slice(6,22).join(" ")}</td></tr>`;
+      steps+=s;cal+=c;dist+=ds; prof.push(s); }
+    days.push({date,y,mo,d,steps,cal,dist,prof});
   }
-  getTableInto(html, "Steps");
+  return days.sort((a,b)=>a.y-b.y||a.mo-b.mo||a.d-b.d);
 }
-function renderSleep(units){
-  let html="<table><tr><th>Start</th><th>End</th><th>min</th><th>Stage detail</th></tr>";
-  for(const u of units){ try{
+function decodeSleep(){
+  const b=blobs[0x83]; if(!b) return [];
+  const nights=[];
+  for(const u of splitUnits(b)){
     let ds=1;
     while(ds<u.length-1){
-      const st=`${2000+u[ds]}-${u[ds+1]}-${u[ds+2]} ${u[ds+3]}:${u[ds+4]}`;
-      const en=`${2000+u[ds+5]}-${u[ds+6]}-${u[ds+7]} ${u[ds+8]}:${u[ds+9]}`;
+      const sy=2000+u[ds],sm=u[ds+1],sd=u[ds+2],sh=u[ds+3],smi=u[ds+4];
+      const ey=2000+u[ds+5],em=u[ds+6],ed=u[ds+7],eh=u[ds+8],emi=u[ds+9];
+      const sdt=dumpDate(sy,sm,sd), edt=dumpDate(ey,em,ed);
+      if(!sdt||!edt){ ds+=16; continue; }
       const total=hexInt(u,ds+10,4); const n=hexInt(u,ds+14,2); ds+=16;
-      const buckets={};
-      for(let k=0;k<n;k++){ const stt=u[ds], t=hexInt(u,ds+1,4); ds+=5; buckets[stt]=(buckets[stt]||0)+t; }
-      const detail=Object.entries(buckets).map(([k,v])=>{const nm={2:"light",3:"deep",12:"awake",6:"rem?"}[k]||("st"+k);return nm+":"+(v/60).toFixed(1)+"h";}).join(", ");
-      html+=`<tr><td>${st}</td><td>${en}</td><td>${total}</td><td class="dim">${detail}</td></tr>`;
+      const st_sum={}; let segs=[];
+      for(let k=0;k<n && ds+5<=u.length;k++){ const st=u[ds], t=hexInt(u,ds+1,4); ds+=5;
+        segs.push({st,t}); st_sum[st]=(st_sum[st]||0)+t; }
+      const light=(st_sum[2]||0)/60, deep=(st_sum[3]||0)/60,
+            rem=(st_sum[6]||0)/60, awake=(st_sum[12]||0)/60;
+      nights.push({start:`${sdt} ${String(sh).padStart(2,"0")}:${String(smi).padStart(2,"0")}`,
+                   end:`${edt} ${String(eh).padStart(2,"0")}:${String(emi).padStart(2,"0")}`,
+                   total, segs, light, deep, rem, awake});
     }
-  }catch(e){} }
-  getTableInto(html,"Sleep");
-}
-function renderHR(units){
-  let html="<table><tr><th>Date</th><th>n</th><th>min</th><th>max</th><th>avg</th></tr>";
-  for(const u of units){ if(u.length<7) continue;
-    const y=2000+u[0],mo=u[1],d=u[2],h=u[3],mi=u[4]; const hr0=u[6];
-    const base=new Date(Date.UTC(y,mo-1,d,h,mi));
-    let vals=[hr0], t=base.getTime(), hr=hr0, ds=7;
-    while(ds<u.length){ let [j,dv]=getVarint(u,ds); ds=j+1; if(ds>=u.length) break;
-      let [k,dh]=getVarint(u,ds); ds=k+1; t+=dv*60*1000; hr+=dh; vals.push(hr); }
-    const filter=v=>v>=30&&v<=220; const opt=vals.filter(filter);
-    const min=Math.min(...opt),max=Math.max(...opt),avg=Math.round(opt.reduce((a,b)=>a+b,0)/opt.length);
-    html+=`<tr><td>${stamp(new Date(t))}</td><td>${opt.length}</td><td>${min}</td><td>${max}</td><td>${avg}</td></tr>`;
   }
-  getTableInto(html,"Heart Rate");
+  return nights.sort((a,b)=>a.start.localeCompare(b.start)).reverse();
 }
-function renderSpo2(units){
-  let html="<table><tr><th>Date</th><th>max</th><th>min</th></tr>";
-  for(const u of units){ if(u.length<9) continue;
-    html+=`<tr><td>${2000+u[0]}-${u[1]}-${u[2]}</td><td>${u[7]}</td><td>${u[8]}</td></tr>`; }
-  getTableInto(html,"SpO2");
+function decodeHR(){
+  const b=blobs[0x84]; if(!b) return [];
+  const days=[];
+  for(const u of splitUnits(b)){
+    if(u.length<7) continue;
+    const y=2000+u[0], mo=u[1], d=u[2];
+    const date=dumpDate(y,mo,d); if(!date) continue;    // drop garbage-year units
+    let hr0=u[6];
+    const vals=[hr0]; let ds=7, hr=hr0;
+    while(ds<u.length){
+      let [j,dv]=getVarint(u,ds); ds=j+1; if(ds>=u.length) break;
+      let [k,dh]=getVarint(u,ds); ds=k+1;
+      hr+=dh; vals.push(hr);
+    }
+    const v=vals.filter(x=>x>=30&&x<=220);             // physiological filter
+    if(!v.length) continue;
+    days.push({date,y,mo,d,n:v.length,min:Math.min(...v),max:Math.max(...v),
+               avg:Math.round(v.reduce((a,x)=>a+x,0)/v.length)});
+  }
+  return days.sort((a,b)=>a.y-b.y||a.mo-b.mo||a.d-b.d);
 }
-function getTableInto(html,title){
-  html=`<div style="color:var(--dim);font-size:11px;margin-bottom:6px;">${title}</div>`+html+"</table>";
-  decEl.insertAdjacentHTML("afterbegin", html);
-}
-function logDecoded(msg){ const el=document.createElement("div"); el.className="dim"; el.textContent=msg; decEl.prepend(el); }
 
-async function setConnected(c, reason){ connBtn.disabled = c; syncBtn.disabled=!c;
-  if(!reason && c) setStatus(`Connected to ${device.name || "(watch)"}.`) }
+/* ── renderers ── */
+function renderSteps(){
+  const days=decodeSteps(); const tby=$("steptbl").querySelector("tbody"); tby.innerHTML="";
+  const chart=$("stepchart");
+  if(!days.length){ chart.innerHTML='<div class="empty">No valid steps yet.</div>'; return; }
+  const last=days[days.length-1]; const max=Math.max(1,...last.prof);
+  let bars='<div class="bars">';
+  for(let hh=0;hh<24;hh++){ const v=last.prof[hh]||0;
+    bars+=`<div class="bar" title="${hh}:00 → ${v} steps" style="height:${v?Math.max(4,Math.round(v/max*100)):1}%"></div>`; }
+  bars+='</div><div class="axis">'+Array.from({length:24},(_,h)=>`<span>${h%3===0?h:""}</span>`).join("")+'</div>';
+  chart.innerHTML=`<div style="font-size:11px;color:var(--dim);margin-bottom:4px;">Today ${last.date} — ${num(last.steps)} steps</div>`+bars;
+  let rows="";
+  for(const d of days) rows+=`<tr><td>${d.date}</td><td>${num(d.steps)}</td><td>${num(d.cal)}</td><td>${(d.dist/1000).toFixed(2)}</td></tr>`;
+  tby.innerHTML=rows;
+}
+function renderSleep(){
+  const nights=decodeSleep(); const el=$("sleep");
+  if(!nights.length){ el.innerHTML='<div class="empty">No valid sleep yet.</div>'; return; }
+  let html="";
+  for(const n of nights.slice(0,5)){
+    const total=n.segs.reduce((a,s)=>a+s.t,0)||1;
+    let bars="";
+    for(const s of n.segs){ const w=Math.max(1.5,Math.round(s.t/total*100));
+      bars+=`<div class="seg st${s.st}" style="width:${w}%"></div>`; }
+    html+=`<div class="sleep-item"><div class="t"><b>${n.start}</b> → <b>${n.end}</b>
+        <span style="color:var(--dim)">· ${Math.round(n.total)} min</span></div>
+        <div class="hypno">${bars}</div>
+        <div style="font-size:11px;color:var(--dim);margin-top:5px;">light ${n.light.toFixed(1)}h
+        · deep ${n.deep.toFixed(1)}h · REM ${n.rem.toFixed(1)}h · awake ${n.awake.toFixed(1)}h</div></div>`;
+  }
+  el.innerHTML=html;
+}
+function renderHR(){
+  const days=decodeHR(); const tby=$("hrtbl").querySelector("tbody"); tby.innerHTML="";
+  if(!days.length) return;
+  let rows="";
+  for(const d of days) rows+=`<tr><td>${d.date}</td><td>${d.n}</td><td>${d.min}</td>
+    <td>${d.max}</td><td>${d.avg}</td></tr>`;
+  tby.innerHTML=rows;
+}
+function refreshSummary(){
+  const steps=decodeSteps(), hr=decodeHR(), sleep=decodeSleep();
+  const lastStep=steps[steps.length-1], lastHr=hr[hr.length-1], lastNight=sleep[0];
+  $("c_steps").textContent = lastStep ? lastStep.date : "";
+  $("c_hr").textContent = lastHr ? lastHr.date+` · avg ${lastHr.avg} bpm` : "";
+  $("c_sleep").textContent = lastNight ? lastNight.start+" → "+lastNight.end : "";
+  $("c_rec").textContent = `${steps.length} days / ${hr.length} HR / ${sleep.length} nights`;
+  const first = $("cards").querySelector(".card").querySelector(".v");
+  first.textContent = lastStep ? num(lastStep.steps) : "—";
+  const v2 = $("cards").querySelectorAll(".v");
+  v2[1].textContent = lastHr ? lastHr.avg+" bpm" : "—";
+  v2[2].textContent = lastNight ? Math.round(lastNight.total)+" min" : "—";
+  v2[3].textContent = (steps.length+hr.length+sleep.length)||"—";
+}
+function renderAll(){ renderSteps(); renderSleep(); renderHR(); refreshSummary(); }
 
-$("connect").onclick = async ()=>{
+function logRx(buf){ const d=document.createElement("span"); d.className="rx";
+  d.textContent=`← ${toHex(buf)}\n`; $("raw").appendChild(d); $("raw").scrollTop=1e9; }
+function logTx(buf){ const d=document.createElement("span"); d.className="tx";
+  d.textContent=`→ ${toHex(buf)}\n`; $("raw").appendChild(d); $("raw").scrollTop=1e9; }
+function setStatus(m,c){ $("status").textContent=m;
+  $("status").style.color = c==="ok" ? "var(--accent2)" : c==="warn" ? "var(--warn)" : c==="bad" ? "var(--bad)" : "var(--dim)"; }
+function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"),2000); }
+
+$("conn").onclick = async ()=>{
   try{
-    if(!navigator.bluetooth){ setStatus("Web Bluetooth not available. Use Chrome/Edge on desktop or Android.", "bad"); return; }
+    if(!navigator.bluetooth){ setStatus("Web Bluetooth unavailable — use Chrome/Edge on desktop or Android.","bad"); return; }
     device = await navigator.bluetooth.requestDevice({ filters:[{namePrefix:"GOQii"}], optionalServices:[SVC] });
-    device.addEventListener("gattserverdisconnected", ()=>setConnected(false,"disconnected"));
+    device.addEventListener("gattserverdisconnected", ()=>setConnected(false));
     server = await device.gatt.connect();
-    const service = await server.getPrimaryService(SVC);
-    char = await service.getCharacteristic(CHR);
+    const srv = await server.getPrimaryService(SVC);
+    char = await srv.getCharacteristic(CHR);
     await char.startNotifications();
     char.addEventListener("characteristicvaluechanged", e=>onFrame(new Uint8Array(e.target.value.buffer)));
-    setConnected(true); setStatus(`Connected. Streaming raw frames…`, "ok");
-    // quick round of info queries
-    for(const q of [query([0x55,1,2]), query([0x55,1,3]), query([0x55,1,12]), query([0x55,1,7])]){
-      await char.writeValue(q); log("tx", toHex(q)); }
-  }catch(e){ setStatus("Connect cancelled or failed: "+e, "bad"); }
+    setConnected(true);
+    setStatus("Connected. Keep the watch awake, then Sync all data.","ok");
+    for(const q of INFO_Q){ try{ const f=q(); await char.writeValue(f); logTx(f); }catch(e){} await sleep(250); }
+  }catch(e){ setStatus("Connect failed/cancelled: "+String(e).slice(0,70),"bad"); }
 };
+function setConnected(on){ connBtn.disabled=on; syncBtn.disabled=!on;
+  $("pulse").classList.toggle("live",on); }
 
 $("sync").onclick = async ()=>{
-  if(!char) return; syncBtn.disabled=true;
-  setStatus("Syncing all datatypes… keep watch awake", "warn");
-  for(const [name,syn,q] of SYNC_TYPES){
-    log("tx","== "+name+" ==");
+  if(!char) return; syncBtn.disabled=true; syncBtn.textContent="Syncing…";
+  setStatus("Syncing all datatypes… keep the watch awake.","warn");
+  for(const [name,n,c] of SYNC_TYPES){
+    logTx(Uint8Array.from([0x44,0x53,0x59,0x4e,0x20,0x2b,n]));   // "DSYN +n"
     try{
-      await char.writeValue(dataSyn(syn)); await sleep(500);
-      await char.writeValue(q); log("tx", toHex(q)); await sleep(1500);
-    }catch(e){ logDecoded(name+" sync error: "+e); }
+      await char.writeValue(dataSyn(n)); await sleep(400);
+      const f=query(c); await char.writeValue(f); logTx(f); await sleep(2200);
+    }catch(e){ console.warn(name,e); }
   }
-  syncBtn.disabled=false; setStatus("Sync complete. See Decoded data.", "ok");
+  setStatus("Sync complete — decoding…","ok");
+  renderAll();
+  setStatus("Done. Sync again anytime, or connect a fresh watch.","ok");
+  syncBtn.textContent="Sync all data"; syncBtn.disabled=false;
 };
-$("clear").onclick = ()=>{ rawEl.innerHTML=""; decEl.innerHTML=""; };
-function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+$("clear").onclick = ()=>{ for(const k in blobs) delete blobs[k]; rawCount=0;
+  $("raw").innerHTML=""; renderAll(); toast("Cleared"); };
 
-connBtn=$("connect"); syncBtn=$("sync");
-setStatus("Not connected. Wake your watch, then Connect.");
+connBtn=$("conn"); syncBtn=$("sync");
+setStatus("Not connected. Wake your watch (raise wrist / tap screen), then Connect.");
 </script>
 </body>
 </html>
