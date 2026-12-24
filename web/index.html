@@ -248,7 +248,7 @@ function onFrame(buf){
   }
   rawCount++;
 }
-function cat(a,b){ const r=new Uint8Array(a.length+b.length); r.set(a); r.set(b); return r; }
+function cat(a,b){ const r=new Uint8Array(a.length+b.length); r.set(a); r.set(b,a.length); return r; }
 
 function splitUnits(blob){
   const out=[]; let cur=[]; let i=0;
