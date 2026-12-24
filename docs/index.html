@@ -68,6 +68,17 @@
   .rawbox { max-height:200px; overflow:auto; font-family:ui-monospace,Menlo,monospace;
             font-size:11px; white-space:pre-wrap; word-break:break-all; }
   .rx{color:var(--accent);} .tx{color:var(--warn);}
+  .menu { position:absolute; right:0; top:calc(100%+4px); background:var(--panel2,#1c2230);
+          border:1px solid var(--line); border-radius:8px; overflow:hidden; min-width:230px;
+          box-shadow:0 8px 24px rgba(0,0,0,.5); z-index:20; }
+  .mi { display:block; width:100%; text-align:left; padding:10px 14px; background:none;
+        border:none; color:var(--fg); font-size:12.5px; cursor:pointer; font-family:inherit; }
+  .mi:hover { background:var(--line); }
+  .daypick { display:flex; align-items:center; gap:6px; margin:0 0 10px; }
+  .daypick button { background:var(--panel2); border:1px solid var(--line); color:var(--fg);
+        border-radius:6px; padding:2px 9px; cursor:pointer; font-size:12px; }
+  .daypick select { background:var(--panel2); border:1px solid var(--line); color:var(--fg);
+        border-radius:6px; padding:3px 6px; font-size:12px; font-family:inherit; }
   .foot { margin-top:18px; color:var(--dim); font-size:11px; line-height:1.6; }
   .toast { position:fixed; bottom:20px; right:20px; background:var(--accent2); color:#08231b;
            padding:11px 16px; border-radius:8px; font-size:13px; font-weight:600; opacity:0;
@@ -82,6 +93,14 @@
   <div class="spacer"></div>
   <button id="conn" class="btn">Connect watch</button>
   <button id="sync" class="btn green" disabled>Sync all data</button>
+  <div style="position:relative;">
+    <button id="exportBtn" class="btn ghost" disabled>Export ▾</button>
+    <div id="exportMenu" class="menu" style="display:none;">
+      <button class="mi" data-fmt="json">Full JSON (all decoded data)</button>
+      <button class="mi" data-fmt="csv">Full CSV (rows per reading)</button>
+      <button class="mi" data-fmt="raw">Raw BLE bytes (.hex)</button>
+    </div>
+  </div>
   <button id="clear" class="btn ghost">Clear</button>
 </header>
 
@@ -98,6 +117,11 @@
   <div class="grid">
     <div class="panel">
       <h2><span>Steps</span></h2>
+      <div class="daypick" style="display:none;" id="daypick">
+        <button id="dayPrev" title="previous day">◀</button>
+        <select id="daySelect"></select>
+        <button id="dayNext" title="next day">▶</button>
+      </div>
       <div id="stepchart" class="barwrap"><div class="empty">No steps yet.</div></div>
       <table id="steptbl"><thead><tr><th>Date</th><th>Steps</th><th>kcal</th><th>km</th></tr></thead><tbody></tbody></table>
     </div>
@@ -143,6 +167,8 @@ const num = n => (n||0).toLocaleString("en-IN");
 
 let device, server, char, connBtn, syncBtn;
 let rawCount = 0;
+let rawFrames = [];     // full hex of every RX frame (for raw .hex export)
+let stepDayIdx = -1;   // -1 = most recent day in steps chart
 
 /* ── frame builders (mirror com.blesdk.CmdManager) ── */
 function crc(b){ let s=0; for(const x of b) s+=x; return s&0xFF; }
@@ -169,6 +195,8 @@ const blobs = {};   // sub -> accumulated payload bytes
 const MARK = [254,254,254,254,254];
 function onFrame(buf){
   if(buf.length<4) return;
+  bumpRx();
+  rawFrames.push(toHex(buf));
   logRx(buf);
   if(buf[0]!==0x55) return;
   if(buf.length>9 && buf[1]===4){           // data frame
@@ -269,18 +297,30 @@ function decodeHR(){
 /* ── renderers ── */
 function renderSteps(){
   const days=decodeSteps(); const tby=$("steptbl").querySelector("tbody"); tby.innerHTML="";
-  const chart=$("stepchart");
-  if(!days.length){ chart.innerHTML='<div class="empty">No valid steps yet.</div>'; return; }
-  const last=days[days.length-1]; const max=Math.max(1,...last.prof);
+  const chart=$("stepchart"); const pick=$("daypick"), sel=$("daySelect");
+  if(!days.length){ chart.innerHTML='<div class="empty">No valid steps yet.</div>';
+    pick.style.display="none"; return; }
+  // populate day selector
+  pick.style.display="flex"; sel.innerHTML="";
+  days.forEach((d,i)=>{ const o=document.createElement("option"); o.value=i;
+    o.textContent=`${d.date} — ${num(d.steps)} steps`; sel.appendChild(o); });
+  if(stepDayIdx<0 || stepDayIdx>=days.length) stepDayIdx=days.length-1;
+  sel.value=stepDayIdx;
+  const cur=days[stepDayIdx]; const max=Math.max(1,...cur.prof);
   let bars='<div class="bars">';
-  for(let hh=0;hh<24;hh++){ const v=last.prof[hh]||0;
+  for(let hh=0;hh<24;hh++){ const v=cur.prof[hh]||0;
     bars+=`<div class="bar" title="${hh}:00 → ${v} steps" style="height:${v?Math.max(4,Math.round(v/max*100)):1}%"></div>`; }
   bars+='</div><div class="axis">'+Array.from({length:24},(_,h)=>`<span>${h%3===0?h:""}</span>`).join("")+'</div>';
-  chart.innerHTML=`<div style="font-size:11px;color:var(--dim);margin-bottom:4px;">Today ${last.date} — ${num(last.steps)} steps</div>`+bars;
+  chart.innerHTML=`<div style="font-size:11px;color:var(--dim);margin-bottom:4px;">${cur.date} — ${num(cur.steps)} steps</div>`+bars;
   let rows="";
   for(const d of days) rows+=`<tr><td>${d.date}</td><td>${num(d.steps)}</td><td>${num(d.cal)}</td><td>${(d.dist/1000).toFixed(2)}</td></tr>`;
   tby.innerHTML=rows;
 }
+$("daySelect").addEventListener("change", e=>{ stepDayIdx=+e.target.value; renderAll(); });
+$("dayPrev").onclick = ()=>{ const d=decodeSteps(); if(!d.length) return;
+  stepDayIdx=Math.max(0,(stepDayIdx<0?d.length-1:stepDayIdx)-1); renderAll(); };
+$("dayNext").onclick = ()=>{ const d=decodeSteps(); if(!d.length) return;
+  stepDayIdx=Math.min(d.length-1,(stepDayIdx<0?d.length-1:stepDayIdx)+1); renderAll(); };
 function renderSleep(){
   const nights=decodeSleep(); const el=$("sleep");
   if(!nights.length){ el.innerHTML='<div class="empty">No valid sleep yet.</div>'; return; }
@@ -346,8 +386,17 @@ $("conn").onclick = async ()=>{
     for(const q of INFO_Q){ try{ const f=q(); await char.writeValue(f); logTx(f); }catch(e){} await sleep(250); }
   }catch(e){ setStatus("Connect failed/cancelled: "+String(e).slice(0,70),"bad"); }
 };
-function setConnected(on){ connBtn.disabled=on; syncBtn.disabled=!on;
+function setConnected(on){ connBtn.disabled=on; syncBtn.disabled=!on; $("exportBtn").disabled=!on;
   $("pulse").classList.toggle("live",on); }
+
+let lastFrameAt=0;
+function bumpRx(){ lastFrameAt=Date.now(); }
+// wait until the watch is quiet for `quietMs` (max cap) — captures the full
+// data stream instead of a fixed dwell that could truncate it.
+async function waitQuiet(quietMs, capMs=7000){
+  const start=Date.now();
+  while(Date.now()-lastFrameAt < quietMs && Date.now()-start < capMs) await sleep(90);
+}
 
 $("sync").onclick = async ()=>{
   if(!char) return; syncBtn.disabled=true; syncBtn.textContent="Syncing…";
@@ -356,7 +405,10 @@ $("sync").onclick = async ()=>{
     logTx(Uint8Array.from([0x44,0x53,0x59,0x4e,0x20,0x2b,n]));   // "DSYN +n"
     try{
       await char.writeValue(dataSyn(n)); await sleep(400);
-      const f=query(c); await char.writeValue(f); logTx(f); await sleep(2200);
+      const before=lastFrameAt;
+      const f=query(c); await char.writeValue(f); logTx(f);
+      await waitQuiet(700, 7000);           // wait until stream pauses
+      if(lastFrameAt===before) console.warn(name+": no data");
     }catch(e){ console.warn(name,e); }
   }
   setStatus("Sync complete — decoding…","ok");
@@ -364,8 +416,63 @@ $("sync").onclick = async ()=>{
   setStatus("Done. Sync again anytime, or connect a fresh watch.","ok");
   syncBtn.textContent="Sync all data"; syncBtn.disabled=false;
 };
-$("clear").onclick = ()=>{ for(const k in blobs) delete blobs[k]; rawCount=0;
+$("clear").onclick = ()=>{ for(const k in blobs) delete blobs[k]; rawCount=0; rawFrames=[];
   $("raw").innerHTML=""; renderAll(); toast("Cleared"); };
+
+/* ── export ── */
+$("exportBtn").onclick = e=>{ $("exportMenu").style.display = $("exportMenu").style.display==="block"?"none":"block";
+  e.stopPropagation(); };
+document.addEventListener("click", ()=> $("exportMenu").style.display="none");
+
+function download(name, content, mime){
+  const b=new Blob([content],{type:mime}); const a=document.createElement("a");
+  a.href=URL.createObjectURL(b); a.download=name; a.click(); URL.revokeObjectURL(a.href);
+}
+const pad=n=>String(n).padStart(2,"0");
+
+function exportHRDetail(){ // per-reading rows for CSV
+  const b=blobs[0x84]; if(!b) return [];
+  const rows=[];
+  for(const u of splitUnits(b)){
+    const y=2000+u[0],mo=u[1],d=u[2],h=u[3],mi=u[4];
+    if(!dumpDate(y,mo,d)) continue;
+    let hr=u[6]; let min=h*60+mi; rows.push({t:`${y}-${pad(mo)}-${pad(d)} ${pad(h)}:${pad(mi)}`,bpm:hr});
+    let ds=7;
+    while(ds<u.length){ let [j,dv]=getVarint(u,ds); ds=j+1; if(ds>=u.length) break;
+      let [k,dh]=getVarint(u,ds); ds=k+1; min+=dv; hr+=dh;
+      if(hr>=30&&hr<=220){ const hh=Math.floor(min/60)%24, mm=min%60;
+        rows.push({t:`${y}-${pad(mo)}-${pad(d)} ${pad(hh)}:${pad(mm)}`,bpm:hr}); } }
+  }
+  return rows;
+}
+function exportSleepDetail(){
+  const nights=decodeSleep(); const rows=[];
+  for(const n of nights) for(const s of n.segs)
+    rows.push({start:n.start,end:n.end,state:s.st,min:s.t});
+  return rows;
+}
+
+function buildExport(fmt){
+  const ts=new Date().toISOString().slice(0,19).replace(/:/g,"-").replace("T","_");
+  if(fmt==="json"){
+    download(`goqii_data_${ts}.json`, JSON.stringify({steps:decodeSteps(),sleep:decodeSleep(),hr:decodeHR()},null,1), "application/json");
+  } else if(fmt==="csv"){
+    const steps=decodeSteps(), hrDetails=exportHRDetail(), sleep=exportSleepDetail();
+    let out="— Steps/day —\ndate,steps,kcal,dist_km,hourly\n";
+    for(const d of steps) out+=`${d.date},${d.steps},${d.cal},${(d.dist/1000).toFixed(2)},${d.prof.join(" ")}\n`;
+    out+="\n— Heart rate (per reading) —\ntime,bpm\n";
+    for(const r of hrDetails) out+=`${r.t},${r.bpm}\n`;
+    out+="\n— Sleep (per segment) —\nstart,end,state,minute\n";
+    for(const r of sleep) out+=`"${r.start}","${r.end}",${r.state},${r.min}\n`;
+    download(`goqii_full_${ts}.csv`, out, "text/csv");
+  } else if(fmt==="raw"){
+    // one hex line per raw RX frame (timestamps lost from live view, but bytes exact)
+    download(`goqii_raw_${ts}.hex`, rawFrames.join("\n")||"(no frames captured)", "text/plain");
+  }
+  toast("Export ready — check downloads");
+}
+document.querySelectorAll("#exportMenu .mi").forEach(b=> b.onclick=e=>{ buildExport(e.target.dataset.fmt);
+  $("exportMenu").style.display="none"; });
 
 connBtn=$("conn"); syncBtn=$("sync");
 setStatus("Not connected. Wake your watch (raise wrist / tap screen), then Connect.");
