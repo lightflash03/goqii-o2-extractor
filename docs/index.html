@@ -5,951 +5,390 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Extract and explore raw health data from your GOQii Smart O2 watch over Bluetooth — no phone, no cloud, all in your browser.">
 <meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a0c11">
 <title>Signal · GOQii Smart O2</title>
 <style>
-  /* ── Design tokens ──────────────────────────────────────────────── */
+  /* ── tokens ─────────────────────────────────────────────────────── */
   :root {
-    --ink:  #0a0c11;    /* page */
-    --ink2: #0e1118;    /* raised */
-    --panel:#121722;    /* card */
-    --panel2:#161c29;   /* hover */
-    --line: rgba(226,233,244,.07);
-    --line2:rgba(226,233,244,.12);
-    --fg:   #e7ecf4;
-    --muted:#8b95a6;
-    --faint:#5b6474;
-    --amber:#ffb454;    /* brand · live */
-    --amber-soft:rgba(255,180,84,.14);
-    --teal:#35d6a4;     /* data · success */
-    --teal-soft:rgba(53,214,164,.12);
-    --red:#ff6b7a;
-    --red-soft:rgba(255,107,122,.13);
-    --blue:#5aa2ff;
-    --violet:#9a8bff;
-    --rem:#f4a1ff;
+    --ink:#0a0c11; --ink2:#0e1118;
+    --panel:#121722; --panel2:#161c29;
+    --line:rgba(226,233,244,.07); --line2:rgba(226,233,244,.14);
+    --fg:#e7ecf4; --muted:#8b95a6; --faint:#5c6675;
+    --amber:#ffb454; --amber-soft:rgba(255,180,84,.14);
+    --teal:#35d6a4; --teal-soft:rgba(53,214,164,.12);
+    --red:#ff6b7a; --blue:#5aa2ff; --violet:#9a8bff; --rem:#f4a1ff;
     --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,system-ui,sans-serif;
-    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
-    --r:14px;
-    --shadow:0 10px 30px rgba(0,0,0,.35);
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --r:12px;
+    --shadow:0 14px 44px rgba(0,0,0,.4);
   }
   *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{margin:0;background:
-      radial-gradient(1200px 600px at 70% -10%, rgba(53,214,164,.05), transparent 60%),
-      radial-gradient(900px 500px at 0% 0%, rgba(255,180,84,.045), transparent 55%),
+  html,body{margin:0}
+  body{
+    background:
+      radial-gradient(1100px 520px at 75% -10%, rgba(53,214,164,.045), transparent 60%),
+      radial-gradient(900px 480px at -5% 0%, rgba(255,180,84,.04), transparent 55%),
       var(--ink);
-    color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.45;
-    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-  a{color:var(--teal);text-decoration:none}
-  ::selection{background:rgba(255,180,84,.25)}
+    color:var(--fg);font:14px/1.5 var(--font);
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+    min-height:100vh;
+  }
+  button{font-family:inherit}
+  ::selection{background:rgba(255,180,84,.28)}
+  :focus-visible{outline:2px solid var(--amber);outline-offset:2px;border-radius:6px}
 
-  /* ── Top bar ───────────────────────────────────────────────────── */
-  header{position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  .ico{flex:none;vertical-align:-2px}
+
+  /* ── header (single authority for actions/status) ──────────────── */
+  header{position:sticky;top:0;z-index:40;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
     background:rgba(10,12,17,.82);border-bottom:1px solid var(--line)}
-  .top{max-width:1240px;margin:0 auto;padding:12px 22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-  .brand{display:flex;align-items:center;gap:11px;user-select:none}
-  .mark{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex:none;
-    background:linear-gradient(150deg,#1c2230,#10151f);border:1px solid var(--line2);color:var(--amber)}
-  .mark svg{width:18px;height:18px}
-  .brand h1{font-size:15px;font-weight:650;letter-spacing:.5px;margin:0;line-height:1.1}
-  .brand .tag{font-size:11px;color:var(--faint);font-weight:450;letter-spacing:.3px;display:block}
+  .top{max-width:1180px;margin:0 auto;padding:11px 20px;display:flex;align-items:center;gap:18px}
+  .brand{display:flex;align-items:center;gap:10px;user-select:none}
+  .mark{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;color:var(--amber);
+    background:linear-gradient(150deg,#1d2430,#10151f);border:1px solid var(--line2)}
+  .brand h1{font-size:14.5px;font-weight:700;letter-spacing:.4px;margin:0;line-height:1.1}
+  .brand .tag{display:block;font-size:10px;color:var(--faint);letter-spacing:.3px;font-weight:450}
   .spacer{flex:1}
-  .actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 
-  /* buttons */
-  .btn{appearance:none;border:1px solid var(--line2);background:transparent;color:var(--fg);
+  /* status pill — the ONE connection indicator */
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;
+    border:1px solid var(--line2);background:var(--panel);font-size:12px;color:var(--muted);white-space:nowrap}
+  .pill-dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none;transition:.2s}
+  .pill[data-state="conn"] .pill-dot,.pill[data-state="done"] .pill-dot{background:var(--teal);box-shadow:0 0 8px rgba(53,214,164,.7)}
+  .pill[data-state="search"] .pill-dot,.pill[data-state="sync"] .pill-dot{background:var(--amber);animation:pulse 1.1s ease-in-out infinite}
+  .pill[data-state="err"] .pill-dot,.pill[data-state="unsupported"] .pill-dot{background:var(--red)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+
+  .actions{display:flex;align-items:center;gap:8px}
+
+  .btn{appearance:none;border:1px solid var(--line2);background:var(--panel);color:var(--fg);
     font:600 12.5px var(--font);letter-spacing:.2px;padding:8px 14px;border-radius:9px;cursor:pointer;
     display:inline-flex;align-items:center;gap:7px;transition:.14s;white-space:nowrap}
   .btn:hover{border-color:var(--line2);background:var(--panel2)}
-  .btn:active{transform:translateY(0);background:var(--ink2)}
+  .btn:active{transform:translateY(1px)}
   .btn:disabled{opacity:.4;cursor:not-allowed}
   .btn.primary{background:var(--amber);border-color:transparent;color:#1a1206;font-weight:650}
-  .btn.primary:hover{background:#ffc06e;box-shadow:0 4px 18px rgba(255,180,84,.25)}
-  .btn.primary:disabled{background:var(--line2);color:var(--faint);box-shadow:none}
-  .btn.ghost{color:var(--muted)}
-  .btn.icon{padding:8px;justify-content:center}
-
-  .btn:focus-visible,button:focus-visible,.inpt:focus-visible,select:focus-visible,summary:focus-visible{
-    outline:2px solid var(--amber);outline-offset:2px;border-radius:8px}
+  .btn.primary:hover{background:#ffc06e;box-shadow:0 4px 18px rgba(255,180,84,.22)}
+  .btn.primary:disabled{opacity:.6}
+  .btn.icon{padding:8px;gap:0}
+  .btn:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  .btn .spin{animation:rotate .9s linear infinite}
+  @keyframes rotate{to{transform:rotate(360deg)}}
 
   .veil{position:relative}
-  .veil .menu{position:absolute;right:0;top:calc(100%+6px);min-width:228px;background:var(--panel);
-    border:1px solid var(--line2);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;z-index:60;
+  .menu{position:absolute;right:0;top:calc(100%+6px);min-width:220px;background:var(--panel);
+    border:1px solid var(--line2);border-radius:11px;box-shadow:var(--shadow);overflow:hidden;z-index:60;
     animation:pop .12s ease}
   @keyframes pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-  .menu h6{margin:0;padding:10px 14px 4px;font:600 10px var(--font);letter-spacing:.12em;color:var(--faint);
-    text-transform:uppercase}
-  .menu button{display:flex;width:100%;align-items:center;gap:10px;padding:10px 14px;background:none;border:none;
+  .menu h6{margin:0;padding:9px 13px 3px;font:600 10px var(--font);letter-spacing:.12em;color:var(--faint);text-transform:uppercase}
+  .menu button{display:flex;width:100%;align-items:center;gap:10px;padding:9px 13px;background:none;border:none;
     color:var(--fg);font:500 12.5px var(--font);cursor:pointer;text-align:left}
   .menu button:hover{background:var(--panel2)}
-  .menu button .k{font:500 10.5px var(--mono);color:var(--faint);flex:1;text-align:right}
+  .menu button span.k{flex:1;text-align:right;font:500 10.5px var(--mono);color:var(--faint)}
 
-  /* ── layout ────────────────────────────────────────────────────── */
-  main{max-width:1240px;margin:0 auto;padding:24px 22px 90px}
-  .conn{margin-bottom:22px}
-  .tabs{display:flex;gap:4px;border:1px solid var(--line);background:var(--panel);padding:4px;border-radius:11px;
-    width:max-content;max-width:100%;overflow-x:auto}
-  .tabs button{border:none;background:none;color:var(--muted);font:600 12.5px var(--font);letter-spacing:.2px;
-    padding:7px 15px;border-radius:8px;cursor:pointer;white-space:nowrap;transition:.13s}
-  .tabs button:hover{color:var(--fg)}
-  .tabs button[aria-selected="true"]{background:var(--ink);color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.4);
-    border:1px solid var(--line2)}
-  .panel{display:none}
-  .panel.active{display:block;animation:fade .2s ease}
-  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  /* ── main ──────────────────────────────────────────────────────── */
+  main{max-width:1180px;margin:0 auto;padding:26px 20px 90px}
 
-  /* ── connection console ────────────────────────────────────────── */
-  .console{border:1px solid var(--line);border-radius:16px;background:var(--panel);
-    box-shadow:var(--shadow);overflow:hidden}
-  .console .grip{padding:20px 24px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;position:relative}
-  .console .connect-side{display:flex;align-items:center;gap:16px;flex:1;min-width:260px}
-  .beacon{position:relative;width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center;
-    border:1px solid var(--line2)}
-  .beacon .ripple{position:absolute;inset:0;border-radius:50%;border:2px solid var(--beacon,#8b95a6);
-    animation:none;opacity:.4}
-  .beacon .dot{width:22px;height:22px;border-radius:50%;background:var(--beacon,#8b95a6);transition:.25s}
-  .beacon svg{width:24px;height:24px}
-  .console .state-name{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);font-weight:600}
-  .console .state-msg{font-size:15px;font-weight:550;color:var(--fg)}
-  .console .state-sub{font-size:12.5px;color:var(--muted);margin-top:3px;max-width:520px}
-  .console .side{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
-  .chip{display:inline-flex;align-items:center;gap:6px;font:500 12px var(--font);color:var(--muted);
-    padding:5px 10px;border:1px solid var(--line);border-radius:20px;background:var(--ink2)}
-  .chip b{color:var(--fg);font-weight:600}
-  .chip .swatch{width:8px;height:8px;border-radius:50%;background:var(--teal)}
+  /* connection area: hero when idle, compact strip when connected */
+  .hero{border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:var(--shadow);
+    padding:52px 40px;text-align:center;position:relative;overflow:hidden;margin-bottom:26px}
+  .hero::before{content:"";position:absolute;top:-90px;left:50%;transform:translateX(-50%);
+    width:420px;height:300px;background:radial-gradient(ellipse, rgba(255,180,84,.09), transparent 60%)}
+  .hero .hico{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 18px;border-radius:18px;
+    color:var(--amber);background:var(--amber-soft);border:1px solid rgba(255,180,84,.22)}
+  .hero h2{font-size:22px;font-weight:680;letter-spacing:-.3px;margin:0 0 8px}
+  .hero p{color:var(--muted);font-size:14px;max-width:460px;margin:0 auto 0}
+  .hero .steps{display:flex;justify-content:center;gap:28px;margin-top:30px;color:var(--faint);font-size:12px;flex-wrap:wrap}
+  .hero .steps .stp{display:flex;align-items:center;gap:7px}
+  .hero .steps .stp b{color:var(--muted);font-weight:600}
+  .hero .steps .n{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--line2);
+    font:600 10px var(--mono)}
+  .hero .steps svg{color:var(--faint)}
 
-  /* connection states */
-  .st-down .beacon{--beacon:#566071;border-color:var(--line2)}
-  .st-down .state-name{color:var(--faint)}
-  .st-search .beacon{--beacon:var(--amber)}
-  .st-search .ripple{animation:ripple 1.6s ease-out infinite}
-  .st-search .dot{animation:pulse 1.2s ease-in-out infinite}
-  .st-conn .beacon{--beacon:var(--teal);border-color:rgba(53,214,164,.4)}
-  .st-conn .dot{box-shadow:0 0 14px rgba(53,214,164,.6)}
-  .st-conn .state-name{color:var(--teal)}
-  .st-sync .beacon{--beacon:var(--amber)}
-  .st-sync .ripple{animation:ripple 1s ease-out infinite}
-  .st-sync .dot{animation:pulse .7s ease-in-out infinite}
-  .st-done .beacon{--beacon:var(--teal);border-color:rgba(53,214,164,.45)}
-  .st-done .dot{background:var(--teal)}
-  .st-err .beacon{--beacon:var(--red)}
-  .st-err .dot{background:var(--red)}
-  .st-err .state-name{color:var(--red)}
-  @keyframes ripple{0%{transform:scale(.6);opacity:.6}100%{transform:scale(1.9);opacity:0}}
-  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.82)}}
-  .stepper{display:flex;gap:9px;flex-wrap:wrap;margin:18px 24px 0;padding-top:16px;border-top:1px solid var(--line)}
-  .stepper .st{display:flex;align-items:center;gap:8px;font:500 12px var(--font);color:var(--faint)}
-  .stepper .st i{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line2);display:grid;place-items:center;
-    font:600 10px var(--mono);font-style:normal}
-  .stepper .st.on{color:var(--teal)}
-  .stepper .st.on i{border-color:var(--teal);color:var(--teal)}
-  .stepper .st.done{color:var(--fg)}
-  .stepper .st.done i{background:var(--teal);border-color:var(--teal);color:#04231a}
-  .console.wrap-collapse{background:transparent;border:none;box-shadow:none}
-  .console.wrap-collapse summary{list-style:none;cursor:pointer;padding:16px 20px;display:flex;gap:12px;align-items:center;
-    border:1px solid var(--line);border-radius:16px;background:var(--panel);font-size:13px;color:var(--muted)}
-  .console.wrap-collapse summary::-webkit-details-marker{display:none}
-  .console.wrap-collapse summary:hover{border-color:var(--line2)}
-  .console.wrap-collapse[open] summary{border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-color:transparent}
-  .console.wrap-collapse .grip{border:1px solid var(--line);border-top:none;border-radius:0 0 16px 16px;background:var(--panel)}
-  body.connected .connect-side .btn.primary{display:none}
+  .strip{border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:var(--shadow);
+    padding:14px 18px;display:flex;align-items:center;gap:14px;margin-bottom:26px}
+  .strip .seed{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;color:var(--teal);
+    background:var(--teal-soft);border:1px solid rgba(53,214,164,.25);flex:none}
+  .strip .meta{line-height:1.25}
+  .strip .meta .nm{font-size:13.5px;font-weight:650}
+  .strip .meta .dt{font-size:11.5px;color:var(--faint);display:flex;align-items:center;gap:6px}
+  .strip .dt .tick{color:var(--teal)}
+  .strip .spacer{flex:1}
 
-  /* ── metric cards ──────────────────────────────────────────────── */
-  .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
-  @media(max-width:980px){.metrics{grid-template-columns:repeat(2,1fr)}}
-  @media(max-width:560px){.metrics{grid-template-columns:1fr}}
-  .metric{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;
-    position:relative;overflow:hidden;transition:.15s}
-  .metric:hover{border-color:var(--line2);transform:translateY(-1px)}
-  .metric .lbl{font:600 10.5px var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);
-    display:flex;align-items:center;gap:7px}
-  .metric .lbl .glyph{color:var(--faint)}
-  .metric .val{font-size:27px;font-weight:660;letter-spacing:-.5px;margin-top:9px;font-variant-numeric:tabular-nums;
-    line-height:1.05}
-  .metric .sub{font-size:11.5px;color:var(--faint);margin-top:4px;font-variant-numeric:tabular-nums}
-  .metric .ring{position:absolute;right:-22px;top:-22px;width:90px;height:90px;opacity:.5}
-  .metric.empty .val,.metric .val.na{color:var(--faint)}
+  /* tabs */
+  .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:24px;overflow-x:auto}
+  .tab{appearance:none;border:none;background:none;color:var(--muted);font:600 13px var(--font);letter-spacing:.1px;
+    padding:10px 16px 12px;cursor:pointer;position:relative;white-space:nowrap;transition:color .13s}
+  .tab:hover{color:var(--fg)}
+  .tab::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;border-radius:2px;
+    background:var(--amber);opacity:0;transition:.15s}
+  .tab[aria-selected="true"]{color:var(--fg)}
+  .tab[aria-selected="true"]::after{opacity:1}
 
-  /* ── section headers ───────────────────────────────────────────── */
-  .sec{display:flex;align-items:baseline;gap:12px;margin:26px 0 14px}
-  .sec h2{font-size:15px;font-weight:650;margin:0;letter-spacing:.2px}
-  .sec .hint{font-size:12px;color:var(--faint)}
+  .view{display:none}
+  .view.active{display:block;animation:fade .18s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+  /* metrics — stat band, not a wall of cards */
+  .band{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:14px;
+    background:var(--panel);overflow:hidden;margin-bottom:26px}
+  @media(max-width:900px){.band{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:520px){.band{grid-template-columns:1fr 1fr}}
+  .stat{padding:17px 20px;border-right:1px solid var(--line);position:relative}
+  .stat:last-child{border-right:none}
+  @media(max-width:520px){.stat:nth-child(2){border-right:none}}
+  .stat .k{font:600 10.5px var(--font);letter-spacing:.11em;text-transform:uppercase;color:var(--faint);display:flex;gap:6px;align-items:center}
+  .stat .k svg{color:var(--faint)}
+  .stat .v{font-size:25px;font-weight:680;letter-spacing:-.5px;margin-top:6px;font-variant-numeric:tabular-nums;line-height:1}
+  .stat .s{font-size:11px;color:var(--faint);margin-top:5px;font-variant-numeric:tabular-nums}
+
+  .sec{display:flex;align-items:baseline;gap:10px;margin:0 0 14px}
+  .sec h2{font-size:13px;font-weight:650;letter-spacing:.2px;margin:0;text-transform:uppercase;color:var(--muted)}
+  .sec .r{font:500 11px var(--mono);color:var(--faint)}
   .sec .sp{flex:1}
 
-  /* ── panels / cards ────────────────────────────────────────────── */
+  /* content blocks — not every element is a card */
+  .block{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:18px 20px}
+  .block + .block{margin-top:16px}
   .row{display:grid;grid-template-columns:1.5fr 1fr;gap:16px}
   @media(max-width:880px){.row{grid-template-columns:1fr}}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px}
-  .card h3{margin:0 0 14px;font-size:12px;font-weight:650;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);
-    display:flex;align-items:center;gap:8px}
-  .card h3 .r{font:500 11px var(--mono);color:var(--faint)}
-  .card h3 .sp{flex:1}
+  .gutter{display:flex;flex-direction:column;gap:16px}
+  .block h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:11.5px;font-weight:650;
+    letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+  .block h3 .r{font:500 10.5px var(--mono);color:var(--faint);text-transform:none;letter-spacing:0}
+  .block h3 .sp{flex:1}
   .ctrl{display:flex;gap:6px;align-items:center}
-  .ctrl .inpt,.ctrl select{background:var(--ink2);border:1px solid var(--line2);color:var(--fg);
-    font:500 12px var(--font);padding:5px 9px;border-radius:7px}
-  .ctrl .inpt:hover{border-color:var(--line2)}
-  .ctrl select{max-width:180px;cursor:pointer}
+  .ctrl select{background:var(--ink2);border:1px solid var(--line2);color:var(--fg);font:500 12px var(--font);
+    padding:5px 9px;border-radius:7px;cursor:pointer;max-width:150px}
+  .ctrl span.arrow{color:var(--faint);font-size:12px}
 
   /* charts */
   .chart{position:relative;width:100%}
   .chart svg{display:block;width:100%;height:auto;overflow:visible}
-  .bartip,.tiptip{position:absolute;pointer-events:none;background:#0b0e15;border:1px solid var(--line2);
-    color:var(--fg);font:500 11px var(--mono);padding:5px 8px;border-radius:7px;box-shadow:var(--shadow);
-    opacity:0;transition:opacity .1s;z-index:20;white-space:nowrap}
-  .bartip b{color:var(--amber)}
+  .tip{position:absolute;pointer-events:none;background:#0b0e15;border:1px solid var(--line2);color:var(--fg);
+    font:500 11px var(--mono);padding:4px 8px;border-radius:7px;box-shadow:var(--shadow);opacity:0;
+    transition:opacity .1s;z-index:20;white-space:nowrap}
 
   /* tables */
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  thead th{font:600 10.5px var(--font);letter-spacing:.09em;text-transform:uppercase;color:var(--faint);
-    text-align:left;padding:8px 10px;border-bottom:1px solid var(--line2)}
-  tbody td{padding:9px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  thead th{font:600 10px var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--faint);
+    text-align:left;padding:7px 10px;border-bottom:1px solid var(--line2)}
+  tbody td{padding:9px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
   tbody tr:last-child td{border-bottom:none}
   tbody tr{transition:background .1s}
   tbody tr:hover{background:var(--panel2)}
-  td.num,tbody td:last-child{text-align:right}
-  td .mini{display:inline-flex;gap:2px;align-items:flex-end;height:14px;margin-left:8px}
-  td .mini i{display:block;width:2px;background:var(--teal);border-radius:1px;opacity:.8}
-
+  td.num{text-align:right}
   .scroll{overflow-x:auto}
 
   /* sleep */
-  .sleeplist{display:flex;flex-direction:column;gap:14px}
+  .sleeplist{display:flex;flex-direction:column;gap:12px}
   .night{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--ink2)}
-  .night>summary{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;list-style:none}
+  .night>summary{display:flex;align-items:center;gap:14px;padding:12px 16px;cursor:pointer;list-style:none}
   .night>summary::-webkit-details-marker{display:none}
   .night>summary:hover{background:var(--panel2)}
-  .night .date-m{min-width:86px}
-  .night .date-m .a{font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
-  .night .date-m .b{font-size:10.5px;color:var(--faint);letter-spacing:.05em}
+  .night .date-m{min-width:74px}
+  .night .date-m .a{font-size:13.5px;font-weight:650;font-variant-numeric:tabular-nums}
+  .night .date-m .b{font-size:10px;color:var(--faint)}
   .night .meta{flex:1}
-  .night .meta .dur{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
-  .night .meta .span{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .night .meta .dur{font-size:14px;font-weight:620;font-variant-numeric:tabular-nums}
+  .night .meta .span{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .night .seg-n{font:500 10.5px var(--mono);color:var(--faint)}
   .night .sum{padding:0 16px 14px}
-  .hypno{display:flex;width:100%;height:44px;border-radius:9px;overflow:hidden;border:1px solid var(--line);
-    background:repeating-linear-gradient(90deg,#141a26 0 1px,transparent 1px 60px)}
+  .hypno{display:flex;width:100%;height:40px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
   .hypno .sg{height:100%;transition:filter .12s}
-  .hypno .sg:hover{filter:brightness(1.25)}
-  .s-light{background:var(--blue,#5aa2ff)} .s-deep{background:var(--violet,#9a8bff)}
-  .s-rem{background:var(--rem,#f4a1ff)} .s-awake{background:var(--red,#ff6b7a)}
-  .s-unk{background:#3a4356}
-  .timeaxis{display:flex;justify-content:space-between;font:500 9.5px var(--mono);color:var(--faint);margin-top:5px;
-    padding:0 2px}
-  .night .breakdown{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-  .blk{font:600 11px var(--mono);padding:3px 9px;border-radius:6px;font-variant-numeric:tabular-nums}
-  .blk .n{color:var(--fg)} .blk i{font-style:normal;opacity:.75}
-  .blk.b-light{background:rgba(90,162,255,.14)} .blk.b-deep{background:rgba(154,139,255,.14)}
-  .blk.b-rem{background:rgba(244,161,255,.14)} .blk.b-awake{background:rgba(255,107,122,.13)}
-  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:6px}
+  .hypno .sg:hover{filter:brightness(1.22)}
+  .s-light{background:var(--blue)} .s-deep{background:var(--violet)} .s-rem{background:var(--rem)}
+  .s-awake{background:var(--red)} .s-unk{background:#3a4356}
+  .timeaxis{display:flex;justify-content:space-between;font:500 9.5px var(--mono);color:var(--faint);
+    margin-top:5px;padding:0 2px}
+  .breakdown{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .blk{font:600 10.5px var(--mono);padding:3px 8px;border-radius:6px;font-variant-numeric:tabular-nums}
+  .blk i{font-style:normal;opacity:.72}
+  .blk.b-light{background:rgba(90,162,255,.15)} .blk.b-deep{background:rgba(154,139,255,.15)}
+  .blk.b-rem{background:rgba(244,161,255,.15)} .blk.b-awake{background:rgba(255,107,122,.14)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
   .legend .l{display:flex;align-items:center;gap:6px}
-  .legend .sw{width:10px;height:10px;border-radius:3px}
+  .legend .sw{width:9px;height:9px;border-radius:3px}
 
   /* raw */
-  .rawhex{font:500 12px/1.65 var(--mono);background:var(--ink);border:1px solid var(--line);border-radius:10px;
-    padding:14px 16px;white-space:pre-wrap;word-break:break-all;max-height:300px;overflow:auto}
-  .rawhex .tx{color:var(--amber)} .rawhex .rx{color:var(--teal)} .rawhex .hd{color:var(--faint)}
-  .duetabs{display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap}
-  .duetabs button{border:1px solid var(--line);background:var(--ink2);color:var(--muted);font:600 11.5px var(--font);
-    padding:5px 11px;border-radius:7px;cursor:pointer}
-  .duetabs button[aria-selected="true"]{border-color:var(--amber);color:var(--fg);background:var(--amber-soft)}
-  .kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:12.5px}
+  .rawhex{font:500 11.5px/1.7 var(--mono);background:var(--ink);border:1px solid var(--line);border-radius:10px;
+    padding:13px 15px;white-space:pre-wrap;word-break:break-all;max-height:300px;overflow:auto}
+  .rawhex .tx{color:var(--amber)} .rawhex .rx{color:var(--teal)}
+  .kv{display:grid;grid-template-columns:max-content 1fr;gap:7px 16px;font-size:12px}
   .kv dt{color:var(--faint);font-weight:600}
-  .kv dd{margin:0;font:500 12px var(--mono)}
-  .kv dd b{color:var(--fg)}
+  .kv dd{margin:0;font:500 11.5px var(--mono)}
+  .duetabs{display:flex;gap:4px;margin-bottom:10px}
+  .duetabs button{border:1px solid var(--line);background:var(--ink2);color:var(--muted);font:600 11px var(--font);
+    padding:4px 10px;border-radius:7px;cursor:pointer}
+  .duetabs button[aria-selected="true"]{border-color:var(--amber);color:var(--fg);background:var(--amber-soft)}
 
-  /* empty states */
-  .empty{border:1.5px dashed var(--line2);border-radius:12px;padding:36px 22px;text-align:center;color:var(--muted);
-    font-size:13px}
-  .empty .big{font-size:28px;line-height:1;margin-bottom:10px;opacity:.7}
-  .empty b{color:var(--fg)}
-  .empty .act{margin-top:12px}
+  .empty{border:1.5px dashed var(--line2);border-radius:11px;padding:28px 18px;text-align:center;color:var(--muted);font-size:12.5px}
+  .empty.sm{padding:16px;border:none;color:var(--faint)}
 
-  .foot{max-width:1240px;margin:0 auto;padding:0 22px 60px;color:var(--faint);font-size:11.5px;line-height:1.7}
-  .foot code{font-family:var(--mono);background:var(--panel);border:1px solid var(--line);padding:1px 5px;border-radius:5px}
+  .foot{max-width:1180px;margin:0 auto;padding:0 20px 54px;color:var(--faint);font-size:11px;line-height:1.7}
+  .foot code{font-family:var(--mono);background:var(--panel);border:1px solid var(--line);padding:1px 5px;border-radius:4px}
 
-  .toast{position:fixed;bottom:20px;right:20px;z-index:100;background:var(--amber);color:#1a1206;font:600 13px var(--font);
-    padding:11px 16px;border-radius:10px;box-shadow:var(--shadow);opacity:0;transform:translateY(10px);transition:.2s;
-    pointer-events:none}
+  .toast{position:fixed;bottom:20px;right:20px;z-index:100;background:var(--amber);color:#1a1206;
+    font:600 13px var(--font);padding:11px 16px;border-radius:10px;box-shadow:var(--shadow);opacity:0;
+    transform:translateY(10px);transition:.2s;pointer-events:none}
   .toast.show{opacity:1;transform:none}
 
-  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+  @media(prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <header>
   <div class="top">
     <div class="brand">
-      <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-        <path d="M3 12h3.5l2.2-6 4.1 12 2.2-6H21" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="mark" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3.5l2.2-6 4.1 12 2.2-6H21"/></svg></div>
       <div><h1>Signal</h1><span class="tag">GOQii Smart O2 · data extractor</span></div>
     </div>
     <div class="spacer"></div>
     <div class="actions">
-      <span id="connChip" class="chip" hidden><span class="swatch" id="chipDot"></span><span id="chipTxt">—</span></span>
-      <button class="btn primary" id="connBtn">Connect watch</button>
-      <button class="btn" id="syncBtn" disabled>Sync</button>
+      <span class="pill" id="statusPill" data-state="down"><span class="pill-dot"></span><span class="pill-label">Disconnected</span></span>
       <div class="veil">
-        <button class="btn" id="exportBtn" disabled>Export</button>
-        <div class="menu" id="exportMenu" hidden>
-          <h6>Download session data</h6>
-          <button data-fmt="json">Full JSON<span class="k">.json</span></button>
-          <button data-fmt="csv">Full CSV<span class="k">.csv</span></button>
-          <button data-fmt="raw">Raw BLE frames<span class="k">.hex</span></button>
-        </div>
+      <button class="btn" id="exportBtn" disabled>
+        <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>Export</button>
+      <div class="menu" id="exportMenu" hidden>
+        <h6>Download session data</h6>
+        <button data-fmt="json">Full JSON<span class="k">.json</span></button>
+        <button data-fmt="csv">Full CSV<span class="k">.csv</span></button>
+        <button data-fmt="raw">Raw BLE frames<span class="k">.hex</span></button>
       </div>
-      <button class="btn icon" id="clearBtn" title="Clear all extracted data" aria-label="Clear data">✕</button>
+    </div>
+      <button class="btn icon" id="clearBtn" hidden title="Clear session data" aria-label="Clear session data">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/></svg></button>
+      <button class="btn primary" id="primaryBtn">Connect watch</button>
     </div>
   </div>
 </header>
 
 <main>
-  <!-- ── Connection console ──────────────────────────────────────── -->
-  <section class="conn">
-    <div class="console" id="consoleBox">
-      <div class="grip">
-        <div class="connect-side">
-          <div class="beacon" aria-hidden="true"><span class="ripple"></span><span class="dot"></span></div>
-          <div>
-            <div class="state-name" id="stateName">Disconnected</div>
-            <div class="state-msg" id="stateMsg">Welcome. To begin, connect your watch over Bluetooth.</div>
-            <div class="state-sub" id="stateSub">Wake the watch (raise your wrist or tap the screen) so it advertises, then press Connect.</div>
-          </div>
-        </div>
-        <div class="side">
-          <button class="btn primary" id="connBtn2">Connect watch</button>
-          <button class="btn" id="syncBtn2" disabled>Sync data</button>
-        </div>
+  <!-- connection area: ONE action (header) + ONE status surface -->
+  <section class="hero" id="hero">
+    <div class="hico" id="heroIcon"></div>
+    <h2 id="heroTitle">Extract your watch data</h2>
+    <p id="heroText">Connect your GOQii Smart O2 and pull raw health records — steps, heart rate and sleep — straight off the watch into this dashboard.</p>
+    <div class="steps" id="heroSteps">
+      <span class="stp"><span class="n">1</span><span>Wake your watch</span></span>
+      <span class="stp"><span class="n">2</span><span>Connect over Bluetooth</span></span>
+      <span class="stp"><span class="n">3</span><span>Sync records</span></span>
+    </div>
+  </section>
+
+  <section class="strip" id="connectedStrip" hidden>
+    <div class="seed" aria-hidden="true"></div>
+    <div class="meta">
+      <div class="nm" id="stripName">Watch</div>
+      <div class="dt"><span class="tick" id="doneMark">●</span><span id="stripDetail">Ready · data stays in your browser</span><span id="syncing" hidden>…</span></div>
+    </div>
+    <div class="spacer"></div>
+  </section>
+
+  <!-- tabs -->
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button class="tab" role="tab" aria-selected="true" data-view="overview">Overview</button>
+    <button class="tab" role="tab" aria-selected="false" data-view="steps">Steps</button>
+    <button class="tab" role="tab" aria-selected="false" data-view="heart">Heart rate</button>
+    <button class="tab" role="tab" aria-selected="false" data-view="sleep">Sleep</button>
+    <button class="tab" role="tab" aria-selected="false" data-view="raw">Raw data</button>
+  </nav>
+
+  <!-- Overview -->
+  <section class="view active" id="view-overview" role="tabpanel">
+    <div class="band">
+      <div class="stat"><div class="k">Steps · week</div><div class="v" id="ovStepsVal">—</div><div class="s" id="ovStepsSub">No data</div></div>
+      <div class="stat"><div class="k">Heart rate</div><div class="v" id="ovHrVal">—</div><div class="s" id="ovHrSub">No data</div></div>
+      <div class="stat"><div class="k">Sleep · last night</div><div class="v" id="ovSleepVal">—</div><div class="s" id="ovSleepSub">No data</div></div>
+      <div class="stat"><div class="k">Frames received</div><div class="v" id="ovOpenVal">—</div><div class="s" id="ovOpenSub">Session data</div></div>
+    </div>
+    <div class="row">
+      <div class="block">
+        <h3>Weekly steps <span class="r" id="ovStepCount"></span></h3>
+        <div class="chart" id="ovStepChart"></div>
       </div>
-      <div class="stepper" id="stepper" aria-hidden="true">
-        <span class="st" data-k="scan"><i>1</i>Connect</span>
-        <span class="st" data-k="sync"><i>2</i>Sync</span>
-        <span class="st" data-k="view"><i>3</i>Explore</span>
-        <span class="st" data-k="export"><i>4</i>Export</span>
+      <div class="gutter">
+        <div class="block">
+          <h3>Heart rate <span class="r" id="ovHrTitle"></span></h3>
+          <div class="chart" id="ovHrChart"></div>
+        </div>
+        <div class="block">
+          <h3>Latest sleep <span class="r" id="ovSleepTitle"></span></h3>
+          <div id="ovSleep"></div>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- ── Tabs ─────────────────────────────────────────────────────── -->
-  <div class="tabs" role="tablist" aria-label="Views">
-    <button role="tab" aria-selected="true" data-view="overview">Overview</button>
-    <button role="tab" aria-selected="false" data-view="steps">Steps</button>
-    <button role="tab" aria-selected="false" data-view="heart">Heart rate</button>
-    <button role="tab" aria-selected="false" data-view="sleep">Sleep</button>
-    <button role="tab" aria-selected="false" data-view="raw">Raw data</button>
-  </div>
-
-  <!-- ── Overview ─────────────────────────────────────────────────── -->
-  <section class="panel active" id="view-overview" role="tabpanel">
-    <div class="metrics" id="metrics"></div>
-    <div class="sec"><h2>This week</h2><span class="hint">Daily totals from the synced records</span></div>
-    <div class="card">
-      <h3>Steps <span class="r" id="ovStepCount"></span><span class="sp"></span><button class="btn ghost" data-goto="steps">Details →</button></h3>
-      <div class="chart" id="ovStepChart"></div>
-    </div>
-    <div class="row" style="margin-top:16px">
-      <div class="card">
-        <h3>Heart rate <span class="r" id="ovHrTitle"></span></h3>
-        <div class="chart" id="ovHrChart"></div>
-      </div>
-      <div class="card">
-        <h3>Latest sleep <span class="r" id="ovSleepTitle"></span></h3>
-        <div id="ovSleep"></div>
-        <div class="legend" id="ovSleepLegend"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ── Steps ────────────────────────────────────────────────────── -->
-  <section class="panel" id="view-steps" role="tabpanel">
-    <div class="card">
-      <h3>Hourly activity<span class="sp"></span>
-        <span class="ctrl">
-          <button class="btn icon" id="stepPrev">‹</button>
-          <select id="stepDay" class="inpt"></select>
-          <button class="btn icon" id="stepNext">›</button>
-        </span>
+  <!-- Steps -->
+  <section class="view" id="view-steps" role="tabpanel">
+    <div class="block">
+      <h3>Hourly activity <span class="sp"></span>
+        <span class="ctrl"><span class="arrow">‹</span><select id="stepDay"></select><span class="arrow">›</span></span>
       </h3>
       <div class="chart" id="stepChart"></div>
-      <div class="empty" id="stepEmpty" hidden></div>
     </div>
-    <div class="card" style="margin-top:16px">
-      <h3>Daily records<span class="r" id="stepTableCount"></span></h3>
-      <div class="scroll"><table id="stepTbl"><thead><tr>
-        <th>Date</th><th>Steps</th><th>Active hours</th><th>Dist</th><th>Energy</th><th></th>
-      </tr></thead><tbody></tbody></table></div>
+    <div class="block">
+      <h3>Daily records <span class="r" id="stepTableCount"></span></h3>
+      <div class="scroll"><table id="stepTbl"><thead><tr><th>Date</th><th class="num">Steps</th><th class="num">Active</th><th class="num">Dist</th><th class="num">Energy</th></tr></thead><tbody></tbody></table></div>
     </div>
   </section>
 
-  <!-- ── Heart rate ──────────────────────────────────────────────── -->
-  <section class="panel" id="view-heart" role="tabpanel">
-    <div class="card">
-      <h3>Heart rate series<span class="sp"></span>
-        <span class="ctrl"><select id="hrDay" class="inpt"></select></span>
-      </h3>
+  <!-- Heart rate -->
+  <section class="view" id="view-heart" role="tabpanel">
+    <div class="block">
+      <h3>Daily series <span class="sp"></span><span class="ctrl"><select id="hrDay"></select></span></h3>
       <div class="chart" id="hrChart"></div>
-      <div class="empty" id="hrEmpty" hidden></div>
     </div>
-    <div class="card" style="margin-top:16px">
-      <h3>Daily summary<span class="r" id="hrTableCount"></span></h3>
-      <div class="scroll"><table id="hrTbl"><thead><tr>
-        <th>Date</th><th>Readings</th><th>Min</th><th>Avg</th><th>Max</th><th></th>
-      </tr></thead><tbody></tbody></table></div>
+    <div class="block">
+      <h3>Daily summary <span class="r" id="hrTableCount"></span></h3>
+      <div class="scroll"><table id="hrTbl"><thead><tr><th>Date</th><th class="num">Readings</th><th class="num">Min</th><th class="num">Avg</th><th class="num">Max</th></tr></thead><tbody></tbody></table></div>
     </div>
   </section>
 
-  <!-- ── Sleep ────────────────────────────────────────────────────── -->
-  <section class="panel" id="view-sleep" role="tabpanel">
-    <div class="card">
-      <h3>Sleep stages<span class="r">light · deep · REM · awake</span></h3>
+  <!-- Sleep -->
+  <section class="view" id="view-sleep" role="tabpanel">
+    <div class="block">
+      <h3>Sleep stages</h3>
       <div class="sleeplist" id="sleepList"></div>
-      <div class="empty" id="sleepEmpty" hidden></div>
-      <div class="legend" id="sleepLegend"></div>
+      <div class="legend" style="margin-top:14px">
+        <span class="l"><i class="sw" style="background:#5aa2ff"></i>light</span>
+        <span class="l"><i class="sw" style="background:#9a8bff"></i>deep</span>
+        <span class="l"><i class="sw" style="background:#f4a1ff"></i>REM</span>
+        <span class="l"><i class="sw" style="background:#ff6b7a"></i>awake</span>
+      </div>
     </div>
   </section>
 
-  <!-- ── Raw ──────────────────────────────────────────────────────── -->
-  <section class="panel" id="view-raw" role="tabpanel">
+  <!-- Raw -->
+  <section class="view" id="view-raw" role="tabpanel">
     <div class="row">
-      <div class="card">
-        <h3>Session metadata<span class="r" id="rawMetaCount"></span></h3>
+      <div class="block">
+        <h3>Session metadata</h3>
         <dl class="kv" id="rawMeta"></dl>
       </div>
-      <div class="card">
-        <h3>Outgoing commands<span class="r">TX</span></h3>
-        <div class="rawhex" id="rawTx">—</div>
+      <div class="block">
+        <h3>BLE frames <span class="r" id="rawFrameCount"></span></h3>
+        <div class="duetabs" role="tablist">
+          <button aria-selected="true" data-m="hex">HEX</button>
+          <button aria-selected="false" data-m="notes">Annotations</button>
+        </div>
+        <div class="rawhex" id="rawStream">—</div>
       </div>
-    </div>
-    <div class="card" style="margin-top:16px">
-      <h3>Raw BLE frames<span class="r" id="rawFrameCount"></span></h3>
-      <div class="duetabs" role="tablist">
-        <button aria-selected="true" data-m="hex">HEX</button>
-        <button aria-selected="false" data-m="notes">Annotations</button>
-      </div>
-      <div class="rawhex" id="rawStream">—</div>
     </div>
   </section>
 </main>
 
 <div class="foot">
   Runs entirely in your browser over <b>Web Bluetooth</b> — data never leaves this machine.
-  Protocol reverse-engineered from the vendor app (<code>com.betaout.GOQii</code>) for interoperability &amp;
-  data ownership on your own device. Steps = per-hour buckets · Sleep stage codes
+  Protocol reverse-engineered from the vendor app (<code>com.betaout.GOQii</code>) for interoperability &
+  data ownership on your own device. Steps = per-hour buckets · Sleep codes
   <code>2 light</code> <code>3 deep</code> <code>6 REM</code> <code>12 awake</code> ·
-  HR filtered to physiological 30–220 bpm. See the repo's <code>PROTOCOL.md</code> for the full spec.
+  HR filtered to physiological 30–220 bpm. See the repo's <code>PROTOCOL.md</code>.
 </div>
 <div class="toast" id="toast"></div>
 
 <script src="decode.js"></script>
-<script>
-"use strict";
-/* ── wire constants ─────────────────────────────────────────────── */
-const SVC="0000180f-0000-1000-8000-00805f9b34fb";
-const CHR="00002a19-0000-1000-8000-00805f9b34fb";
-const $=id=>document.getElementById(id);
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const num=n=>(n||0).toLocaleString("en-IN");
-const hm=m=>{m=Math.round(m||0);const h=Math.floor(m/60),mm=m%60;return h?`${h}h ${mm}m`:`${mm}m`;};
-const pad=n=>String(n).padStart(2,"0");
-const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-
-let device=null,server=null,char=null;
-let stepDayIdx=-1,hrDayIdx=-1,rawFrames=[],rawCount=0,lastFrameAt=0;
-let lastState="down";
-
-/* ── frame builders (mirror com.blesdk.CmdManager) ──────────────── */
-function crc(b){let s=0;for(const x of b)s+=x;return s&0xFF;}
-function getFrame(a){a[4]=a.length-5;const o=a.slice();o.push(crc(o));return new Uint8Array(o);}
-function query(c){return getFrame([c[0],c[1],c[2],0,2,0,0]);}
-function dataSyn(n){return getFrame([0x55,4,1,0,3,0,0,n]);}
-const SYNC_TYPES=[["steps",1,[0x55,4,0x02]],["sleep",2,[0x55,4,0x03]],["hr",3,[0x55,4,0x04]],
-  ["spo2",6,[0x55,4,0x0c]],["stress",7,[0x55,4,0x0f]],["hrv2",9,[0x55,4,0x13]]];
-const INFO_Q=[[0x55,1,2],[0x55,1,3],[0x55,1,7]];
-
-/* ── rx → shared decoder ────────────────────────────────────────── */
-function onFrame(buf){
-  if(!buf||buf.length<4)return;
-  bumpRx();
-  rawFrames.push(GQ.toHex(buf)); rawCount++;
-  if(buf.length>9&&buf[0]===0x55&&buf[1]===4)GQ.push(buf);
-  logRaw("rx",GQ.toHex(buf));
-}
-function bumpRx(){lastFrameAt=Date.now();}
-
-/* ── state machine ──────────────────────────────────────────────── */
-const STATES={
-  down:["Disconnected","","Welcome. To begin, connect your watch over Bluetooth.",
-        "Wake the watch (raise your wrist or tap the screen) so it advertises, then press Connect."],
-  unsupported:["Unavailable","","This browser doesn't support Web Bluetooth.","Open in Chrome or Edge (desktop or Android) to connect."],
-  search:["Searching","","Looking for your watch…","A device picker will appear. Choose your GOQii Smart O2."],
-  conn:["Connected",null,"Connected to the watch.","Ready to sync. Keep the watch awake."],
-  sync:["Syncing",null,"Syncing records from the watch…","This can take a few seconds. Keep the watch awake."],
-  done:["Synchronised",null,"Records updated.","Everything below reflects the synced data."],
-  err:["Connection error",null,"Something went wrong.","Check the watch is awake and nearby, then try again."],
-};
-function setState(st){
-  lastState=st;
-  const box=$("consoleBox");
-  box.className="console st-"+st;
-  const c=STATES[st]||STATES.down;
-  $("stateName").textContent=c[0];
-  if(c[1]!==null)$("stateMsg").textContent=c[1];
-  if(c[2])$("stateSub").textContent=c[2];
-  const on="connected";
-  document.body.classList.toggle(on, st==="conn"||st==="sync"||st==="done");
-  const con=(st==="conn"||st==="sync"||st==="done");
-  $("syncBtn").disabled=!con;      $("connBtn2").disabled=false;
-  $("syncBtn2").disabled=!con;     $("exportBtn").disabled=!(rawCount>0||hasData());
-  $("chipTxt").textContent=device?device.name||"GOQii Smart O2":"—";
-  $("connChip").hidden=!device;
-  // stepper
-  document.querySelectorAll("#stepper .st").forEach(s=>{
-    const k=s.dataset.k;
-    let cls="st";
-    if(k==="conn") cls+= con?"done":"on";
-    else if(k==="sync") cls+= (st==="sync")?"on":(con?"on":"");
-    else if(k==="view") cls+= hasData()?"done":"";
-    else if(k==="export") cls+= rawCount>0?"done":"";
-    s.className=cls;
-  });
-  renderConnBtn();
-}
-function renderConnBtn(){
-  const on=lastState==="conn"||lastState==="sync"||lastState==="done";
-  const searching=lastState==="search";
-  const t=$("connBtn"),t2=$("connBtn2");
-  if(searching){t.textContent="Searching…";t2.textContent="Searching…";return;}
-  t.textContent=on?"Connected":"Connect watch";
-  t2.textContent=on?"Connected":"Connect watch";
-  t.disabled=on;t2.disabled=on;
-}
-function hasData(){return GQ.decodeSteps().length>0||GQ.decodeHR().length>0||GQ.decodeSleep().length>0;}
-
-/* ── toast + raw logging ────────────────────────────────────────── */
-let toastT;
-function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);
-  toastT=setTimeout(()=>t.classList.remove("show"),2200);}
-function logRaw(kind,hex){
-  const el=document.createElement("span");
-  el.className=kind;el.textContent=(kind==="tx"?"↑ ":"↓ ")+hex+"\n";
-  $("rawStream").appendChild(el);
-  const s=$("rawStream");if(s)s.scrollTop=s.scrollHeight;
-  $("rawFrameCount").textContent=rawCount+" frames";
-  $("rawMetaCount").textContent="connected";
-}
-
-/* ── BLUETOOTH ──────────────────────────────────────────────────── */
-async function connect(){
-  if(!navigator.bluetooth){setState("unsupported");return;}
-  try{
-    setState("search");
-    device=await navigator.bluetooth.requestDevice({filters:[{namePrefix:"GOQii"}],optionalServices:[SVC]});
-    device.addEventListener("gattserverdisconnected",()=>setState("down"));
-    server=await device.gatt.connect();
-    const srv=await server.getPrimaryService(SVC);
-    char=await srv.getCharacteristic(CHR);
-    await char.startNotifications();
-    char.addEventListener("characteristicvaluechanged",e=>onFrame(new Uint8Array(e.target.value.buffer)));
-    setState("conn");
-    for(const q of INFO_Q){try{const f=query(q);await char.writeValue(f);logRaw("tx",GQ.toHex(f));}catch(e){}
-      await sleep(250);}
-  }catch(e){
-    if(e&&e.name==="NotFoundError"){setState("down");toast("No watch selected.");}
-    else setState("err");
-  }
-}
-async function syncData(whichAll){
-  if(!char)return;
-  setState("sync");
-  const list=SYNC_TYPES; let progressed=0;
-  for(const [name,syn,cmd3] of list){
-    logRaw("tx",'── '+name.toUpperCase()+' ──');
-    try{
-      await char.writeValue(dataSyn(syn));
-      await sleep(1200);
-      const before=lastFrameAt;
-      const f=query(cmd3);
-      await char.writeValue(f);logRaw("tx",GQ.toHex(f));
-      await sleep(4200);
-      if(lastFrameAt===before)console.warn(name+": no data received");
-      progressed++;
-    }catch(e){console.warn(name,e);}
-  }
-  await sleep(2600);
-  setState("done");
-  renderAll();
-}
-function connect2(){connect();}
-
-/* ── data helpers ───────────────────────────────────────────────── */
-function daysOf(which){return which==="steps"?GQ.decodeSteps():which==="hr"?GQ.decodeHR():GQ.decodeSleep();}
-
-/* ── SVG charts (hand-drawn) ────────────────────────────────────── */
-function ns(){return "http://www.w3.org/2000/svg";}
-function mk(tag,attrs){const e=document.createElementNS(ns(),tag);for(const k in attrs)e.setAttribute(k,attrs[k]);return e;}
-
-function barChart(el,items,{height=170,color="var(--teal)",unit=""}={}){
-  el.innerHTML="";
-  if(!items||!items.length){el.innerHTML='<div class="empty">No data yet.</div>';return;}
-  const max=Math.max(...items,1);
-  const padB=18,padT=8,w=el.clientWidth||560;
-  const bw=w/items.length;
-  const W=items.length*bw,H=height;
-  const svg=mk("svg",{viewBox:`0 0 ${W} ${H}`,preserveAspectRatio:"none",width:W,height:H,role:"img"});
-  // grid
-  for(let g=0;g<=3;g++){const y=padT+g*(H-padB-padT)/3;
-    svg.appendChild(mk("line",{x1:0,y1:y,x2:W,y2:y,"stroke":"rgba(226,233,244,.05)"}));}
-  items.forEach((v,i)=>{
-    const h=Math.max(2,v/max*(H-padB-padT));
-    const bar=mk("rect",{x:i*bw+bw*0.18,y:H-padB-h,width:bw*0.64,height:h,rx:Math.min(3,bw*0.2),fill:color});
-    bar.style.transition="y .3s,height .3s";
-    bar.style.opacity= v?(v===max?1:.78):.12;
-    const tip=document.createElement("div");tip.className="bartip";
-    tip.textContent=`${unit||""}${num(v)}`;
-    const r=el.getBoundingClientRect();
-    bar.addEventListener("mousemove",ev=>{const x=ev.clientX-r.left,y=ev.clientY-r.top;
-      tip.style.left=Math.min(x+8,W-90)+"px";tip.style.top=Math.max(y-H,0)+"px";});
-    bar.addEventListener("mouseenter",()=>{tip.style.opacity=1;});
-    bar.addEventListener("mouseleave",()=>{tip.style.opacity=0;});
-    el.appendChild(tip);
-    svg.appendChild(bar);
-  });
-  const yLabel=mk("text",{x:2,y:padT-4,"font-size":9,"fill":"var(--faint)"});
-  yLabel.textContent=unit;
-  svg.appendChild(yLabel);
-  el.appendChild(svg);
-  return {max,width:W,height:H};
-}
-
-function lineChart(el,series,{height=170,color="var(--amber)",domain=[0,24],unit="",tickEvery=1,fill=true}={}){
-  el.innerHTML="";
-  if(!series||!series.length){el.innerHTML='<div class="empty">No data yet.</div>';return;}
-  const vals=series.map(p=>p.y), mn=Math.min(...vals),mx=Math.max(...vals,1);
-  const padL=34,padR=8,padT=10,padB=18;
-  const w=el.clientWidth||560,H=height,W=w;
-  const xOf=x=>padL+(x-domain[0])/(domain[1]-domain[0])*(W-padL-padR);
-  const yOf=y=>padT+(1-(y-mn)/((mx-mn)||1))*(H-padT-padB);
-  const svg=mk("svg",{viewBox:`0 0 ${W} ${H}`,preserveAspectRatio:"none",width:W,height:H,role:"img"});
-  for(let g=0;g<=4;g++){const y=padT+g*(H-padT-padB)/4;
-    svg.appendChild(mk("line",{x1:padL,y1:y,x2:W-padR,y2:y,"stroke":"rgba(226,233,244,.05)"}));
-    const lab=mk("text",{x:padL-6,y:y+3,anchor:"end","font-size":8.5,"fill":"var(--faint)","font-variant-numeric":"tabular-nums"});
-    lab.textContent=Math.round(mn+g*(mx-mn)/4);svg.appendChild(lab);}
-  // ticks
-  for(let v=domain[0];v<=domain[1];v+=tickEvery){
-    const x=xOf(v);const t=mk("text",{x,y:H-5,anchor:"middle","font-size":8.5,"fill":"var(--faint)"});
-    t.textContent=v;svg.appendChild(t);
-    svg.appendChild(mk("line",{x1:x,y1:padT,x2:x,y2:H-padB,"stroke":"rgba(226,233,244,.04)"}));
-  }
-  const pts=series.map(p=>`${xOf(p.x)},${yOf(p.y)}`);
-  if(fill&&pts.length>1){const d=`M ${xOf(series[0].x)} ${H-padB} L ${pts.join(" L ")} L ${xOf(series[series.length-1].x)} ${H-padB} Z`;
-    const pa=mk("path",{d,fill:color,opacity:.12});svg.appendChild(pa);}
-  const pline=mk("polyline",{points:pts.join(" "),fill:"none",stroke:color,"stroke-width":1.6,
-    "stroke-linejoin":"round","stroke-linecap":"round"});svg.appendChild(pline);
-  el.appendChild(svg);
-}
-
-function paddedHour(h){return h<10?"0"+h:h;}
-
-/* ── render: steps ──────────────────────────────────────────────── */
-function renderSteps(){
-  const days=GQ.decodeSteps();const tbl=$("stepTbl").querySelector("tbody");tbl.innerHTML="";
-  const sel=$("stepDay");
-  const empty=$("stepEmpty");empty.hidden=!!days.length;
-  if(!days.length){$("stepChart").innerHTML='<div class="empty">No step records synced yet.</div>';$("stepTableCount").textContent="0";sel.innerHTML='<option>—</option>';return;}
-  sel.innerHTML="";
-  days.forEach((d,i)=>{const o=document.createElement("option");o.value=i;o.textContent=`${d.date}`;
-    sel.appendChild(o);});
-  if(stepDayIdx<0||stepDayIdx>=days.length)stepDayIdx=days.length-1;
-  sel.value=stepDayIdx;const cur=days[stepDayIdx];
-  const items=Array.from({length:24},(_,h)=>cur.prof[h]||0);
-  barChart($("stepChart"),items,{unit:"steps",color:"var(--teal)"});
-  const active=items.filter(v=>v>0).length;
-  $("stepTableCount").textContent=days.length+" days";
-  let rows="";
-  for(const d of days){
-    const act=d.prof.filter(v=>v>0).length;
-    const mx=Math.max(...d.prof,1);
-    let mini="";
-    for(const v of d.prof){mini+=`<i style="height:${v/mx*100}%"></i>`;}
-    rows+=`<tr><td><b>${d.date}</b></td><td>${num(d.steps)}</td><td>${act}h</td>
-      <td>${(d.dist/1000).toFixed(2)} km</td><td>${num(d.cal)} kcal</td>
-      <td><span class="mini">${mini}</span></td></tr>`;
-  }
-  tbl.innerHTML=rows;
-}
-function stepNav(delta){
-  const days=GQ.decodeSteps();if(!days.length)return;
-  stepDayIdx=(stepDayIdx<0?days.length-1:stepDayIdx)+delta;
-  stepDayIdx=Math.max(0,Math.min(days.length-1,stepDayIdx));
-  renderSteps();
-}
-
-/* ── render: hr ─────────────────────────────────────────────────── */
-function hrSeriesFor(day){
-  // rebuild per-reading series from raw blob (same decode as decode.js
-  //  — shares markerSplit/varint so it can never drift)
-  const blob=GQ.getBlob(0x84);if(!blob)return[];
-  for(const u of GQ.markerSplit(blob)){
-    const y=2000+u[0],mo=u[1],d=u[2];
-    if(`${y}-${pad(mo)}-${pad(d)}`!==day.date)continue;
-    const out=[];let hr=u[6],min=u[3]*60+u[4];out.push({x:u[3]+u[4]/60,y:hr});
-    let ds=7;
-    while(ds<u.length){const [j,dv]=GQ.varint(u,ds);ds=j+1;if(ds>=u.length)break;
-      const [k,dh]=GQ.varint(u,ds);ds=k+1;min+=dv;hr+=dh;
-      if(hr>=30&&hr<=220)out.push({x:(min%1440)/60,y:hr});}
-    return out;
-  }
-  return[];
-}
-function renderHR(){
-  const days=GQ.decodeHR();const tbl=$("hrTbl").querySelector("tbody");tbl.innerHTML="";
-  const sel=$("hrDay");const empty=$("hrEmpty");empty.hidden=!!days.length;
-  if(!days.length){$("hrChart").innerHTML='<div class="empty">No heart-rate records synced yet.</div>';$("hrTableCount").textContent="0";sel.innerHTML='<option>—</option>';return;}
-  sel.innerHTML="";
-  days.forEach((d,i)=>{const o=document.createElement("option");o.value=i;o.textContent=d.date;sel.appendChild(o);});
-  if(hrDayIdx<0||hrDayIdx>=days.length)hrDayIdx=days.length-1;
-  sel.value=hrDayIdx;const cur=days[hrDayIdx];
-  const series=hrSeriesFor(cur);
-  lineChart($("hrChart"),series,{color:"var(--amber)",unit:"bpm",domain:[0,24],tickEvery:6,height:190});
-  $("hrTableCount").textContent=days.length+" days";
-  let rows="";
-  for(const d of days){
-    const s=hrSeriesFor(d).filter(p=>p.y>=30&&p.y<=220);
-    let mini="";
-    if(s.length){const mn=30,mx=220;for(const p of s){mini+=`<i style="height:${((p.y-mn)/(mx-mn||1)*100).toFixed(0)}%"></i>`;}}
-    rows+=`<tr><td><b>${d.date}</b></td><td>${d.n}</td><td>${d.min}</td><td>${d.avg} <span style="color:var(--faint);font-size:11px">bpm</span></td><td>${d.max}</td><td><span class="mini">${mini}</span></td></tr>`;
-  }
-  tbl.innerHTML=rows;
-}
-function hrNav(delta){
-  const days=GQ.decodeHR();if(!days.length)return;
-  hrDayIdx=(hrDayIdx<0?days.length-1:hrDayIdx)+delta;
-  hrDayIdx=Math.max(0,Math.min(days.length-1,hrDayIdx));
-  renderHR();
-}
-
-/* ── render: sleep ──────────────────────────────────────────────── */
-function renderSleep(){
-  const nights=GQ.decodeSleep();const el=$("sleepList");
-  const empty=$("sleepEmpty");empty.hidden=!!nights.length;
-  const type={2:["light","s-light","b-light"],3:["deep","s-deep","b-deep"],6:["REM","s-rem","b-rem"],12:["awake","s-awake","b-awake"]};
-  if(!nights.length){$("sleepList").innerHTML="";$("sleepLegend").innerHTML="";return;}
-  let html="";
-  for(const n of nights.slice(0,7)){
-    const total=n.segs.reduce((a,s)=>a+s.t,0)||1;
-    const [syy,smo,sdd]=n.start.split(" ")[0].split("-").map(Number);
-    const [sh,sm]=n.start.split(" ")[1].split(":").map(Number);
-    const startMin=sh*60+sm;
-    const ran=Math.max(n.total,1);
-    const endClock=(startMin+ran)%(24*60);
-    let hypno="";
-    for(const s of n.segs){
-      const [name,cls]=type[s.st]||[("state "+s.st),"s-unk"];
-      hypno+=`<div class="sg ${cls}" title="${name}: ${hm(s.t)}" style="width:${Math.max(.4,s.t/ran*100)}%"></div>`;
-    }
-    const dateLabel=`${DOW[new Date(syy,smo-1,sdd).getDay()]} ${sdd} ${MON[smo-1]}`;
-    html+=`<details class="night" ${n===nights[0]?"open":""}>
-      <summary>
-        <div class="date-m"><div class="a">${dateLabel}</div><div class="b">${n.start.slice(0,10)}</div></div>
-        <div class="meta"><div class="dur">${hm(n.total)}</div>
-          <div class="span">${n.start.split(" ")[1]} → ${n.end.split(" ")[1]}</div></div>
-        <span style="color:var(--faint)">${n.segs.length} segments</span>
-      </summary>
-      <div class="sum">
-        <div class="hypno">${hypno}</div>
-        <div class="timeaxis"><span>${pad(Math.floor(startMin/60))}:${pad(startMin%60)}</span>
-          <span>${pad(Math.floor((startMin+ran/2)/60)%24)}:00</span>
-          <span>${pad(Math.floor(endClock/60))}:${pad(endClock%60)}</span></div>
-        <div class="breakdown">
-          ${n.light?`<span class="blk b-light"><i>light</i> ${hm(n.light*60)}</span>`:""}
-          ${n.deep?`<span class="blk b-deep"><i>deep</i> ${hm(n.deep*60)}</span>`:""}
-          ${n.rem?`<span class="blk b-rem"><i>REM</i> ${hm(n.rem*60)}</span>`:""}
-          ${n.awake?`<span class="blk b-awake"><i>awake</i> ${hm(n.awake*60)}</span>`:""}
-        </div>
-      </div></details>`;
-  }
-  el.innerHTML=html;
-  $("sleepLegend").innerHTML=`<span class="l"><i class="sw" style="background:var(--blue)"></i>light</span>
-    <span class="l"><i class="sw" style="background:var(--violet)"></i>deep</span>
-    <span class="l"><i class="sw" style="background:var(--rem)"></i>REM</span>
-    <span class="l"><i class="sw" style="background:var(--red)"></i>awake</span>`;
-}
-
-/* ── overview ───────────────────────────────────────────────────── */
-function renderOverview(){
-  const steps=GQ.decodeSteps(),hr=GQ.decodeHR(),sleep=GQ.decodeSleep();
-  const m=$("metrics");
-  const lastStep=steps[steps.length-1];
-  const lastHr=hr[hr.length-1];
-  const lastNight=sleep[0];
-  const totalSteps=steps.reduce((a,d)=>a+d.steps,0);
-  const activeDays=steps.filter(d=>d.steps>0).length;
-  let hrAvg="-",hrN=0;if(hr.length){const all=hr.reduce((a,d)=>a+d.n,0);hrN=all;
-    hrAvg=Math.round(hr.reduce((a,d)=>a+d.avg*d.n,0)/all)+" bpm";}
-  let sleepTotal="-";if(lastNight)sleepTotal=hm(lastNight.total);
-  m.innerHTML=
-    `<div class="metric ${lastStep?"":"empty"}">
-       <div class="lbl"><span class="glyph">⌖</span> Steps · this week</div>
-       <div class="val">${lastStep?num(totalSteps):"—"}</div>
-       <div class="sub">${activeDays} active day${activeDays!==1?"s":""} · latest ${lastStep?lastStep.date:"—"}</div></div>
-    <div class="metric ${lastHr?"":"empty"}">
-       <div class="lbl"><span class="glyph">♥</span> Heart rate</div>
-       <div class="val">${lastHr?lastHr.avg:"—"}</div>
-       <div class="sub">avg · ${hrN} readings</div></div>
-    <div class="metric ${lastNight?"":"empty"}">
-       <div class="lbl"><span class="glyph">◐</span> Sleep · last night</div>
-       <div class="val">${sleepTotal}</div>
-       <div class="sub">${lastNight?lastNight.start.split(" ")[1]+" → "+lastNight.end.split(" ")[1]:"no record"}</div></div>
-    <div class="metric">
-       <div class="lbl"><span class="glyph">≡</span> Sessions</div>
-       <div class="val">${rawCount?rawCount:"—"}</div>
-       <div class="sub">BLE frames received</div></div>`;
-  // weekly steps
-  const overItems=steps.map(d=>d.steps);
-  $("ovStepCount").textContent=steps.length+" day"+(steps.length!==1?"s":"");
-  barChart($("ovStepChart"),overItems,{height:150,unit:"steps/day",color:"var(--teal)"});
-  // hr sparkline — last day series
-  $("ovHrTitle").textContent=lastHr?lastHr.date+" · "+lastHr.avg+" avg":"";
-  const hrS=lastHr?hrSeriesFor(lastHr):[];
-  lineChart($("ovHrChart"),hrS,{height:150,color:"var(--amber)",domain:[0,24],tickEvery:6,unit:"bpm"});
-  // sleep
-  $("ovSleepTitle").textContent=lastNight?lastNight.start.slice(0,10):"";
-  renderOvSleep(lastNight);
-}
-function renderOvSleep(n){
-  const el=$("ovSleep");
-  if(!n){el.innerHTML='<div class="empty" style="padding:26px">No sleep synced yet.</div>';return;}
-  const total=n.segs.reduce((a,s)=>a+s.t,0)||1;let hypno="";
-  for(const s of n.segs){
-    const cls=s.st===2?"s-light":s.st===3?"s-deep":s.st===6?"s-rem":s.st===12?"s-awake":"s-unk";
-    hypno+=`<div class="sg ${cls}" title="${hm(s.t)}" style="width:${Math.max(.4,s.t/total*100)}%"></div>`;
-  }
-  el.innerHTML=`<div class="hypno" style="height:34px">${hypno}</div>
-    <div style="margin-top:8px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums">
-      ${n.start.split(" ")[1]} → ${n.end.split(" ")[1]} · ${hm(n.total)} &nbsp;·&nbsp;
-      deep ${hm(n.deep*60)} · REM ${hm(n.rem*60)}</div>`;
-}
-
-/* ── raw render ─────────────────────────────────────────────────── */
-function renderRaw(){
-  // metadata
-  const steps=GQ.decodeSteps(),hr=GQ.decodeHR(),sleep=GQ.decodeSleep();
-  const meta=[
-    ["Channel","0x180F / 0x2A19"],
-    ["Steps days",steps.length],[ "HR days",hr.length],["Sleep nights",sleep.length],
-    ["Frames received",rawCount],
-    ["HW","GOQii Smart O2 (BLE)"],
-    ["Session","in-browser · no cloud"],
-  ];
-  $("rawMeta").innerHTML=meta.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join("");
-  $("rawFrameCount").textContent=rawCount+" frames";
-}
-
-/* ── master render ──────────────────────────────────────────────── */
-function renderAll(){
-  renderOverview();
-  renderSteps();
-  renderHR();
-  renderSleep();
-  renderRaw();
-  // keep export enabled once any data exists
-  $("exportBtn").disabled=!(rawCount>0||hasData());
-  refreshChips();
-}
-function refreshChips(){ /* placeholder */ }
-
-/* ── export ─────────────────────────────────────────────────────── */
-function download(name,content,mime){
-  const b=new Blob([content],{type:mime});const a=document.createElement("a");
-  a.href=URL.createObjectURL(b);a.download=name;a.click();URL.revokeObjectURL(a.href);
-}
-function exportHRDetail(){
-  const b=GQ.getBlob(0x84);if(!b)return[];
-  const rows=[];
-  for(const u of GQ.markerSplit(b)){
-    const y=2000+u[0],mo=u[1],d=u[2];
-    if(y<1999||y>2100||mo<1||mo>12||d<1||d>31)continue;
-    let hr=u[6],min=u[3]*60+u[4];rows.push({t:`${y}-${pad(mo)}-${pad(d)} ${pad(u[3])}:${pad(u[4])}`,bpm:hr});
-    let ds=7;
-    while(ds<u.length){const [j,dv]=GQ.varint(u,ds);ds=j+1;if(ds>=u.length)break;
-      const [k,dh]=GQ.varint(u,ds);ds=k+1;min+=dv;hr+=dh;
-      if(hr>=30&&hr<=220){const hh=Math.floor(min/60)%24,mm=min%60;
-        rows.push({t:`${y}-${pad(mo)}-${pad(d)} ${pad(hh)}:${pad(mm)}`,bpm:hr});}}
-  }
-  return rows;
-}
-function exportSleepDetail(){
-  const nights=GQ.decodeSleep(),rows=[];
-  for(const n of nights)for(const s of n.segs)rows.push({start:n.start,end:n.end,state:s.st,min:s.t});
-  return rows;
-}
-function buildExport(fmt){
-  const ts=new Date().toISOString().slice(0,19).replace(/:/g,"-").replace("T","_");
-  if(fmt==="json"){
-    download(`goqii_data_${ts}.json`,JSON.stringify({steps:GQ.decodeSteps(),sleep:GQ.decodeSleep(),hr:GQ.decodeHR()},null,1),"application/json");
-  }else if(fmt==="csv"){
-    const steps=GQ.decodeSteps(),hrD=exportHRDetail(),sl=exportSleepDetail();
-    let out="— Steps/day —\ndate,steps,kcal,dist_km,hourly\n";
-    for(const d of steps)out+=`${d.date},${d.steps},${d.cal},${(d.dist/1000).toFixed(2)},${d.prof.join(" ")}\n`;
-    out+="\n— Heart rate (per reading) —\ntime,bpm\n";
-    for(const r of hrD)out+=`${r.t},${r.bpm}\n`;
-    out+="\n— Sleep (per segment) —\nstart,end,state,minute\n";
-    for(const r of sl)out+=`"${r.start}","${r.end}",${r.state},${r.min}\n`;
-    download(`goqii_full_${ts}.csv`,out,"text/csv");
-  }else if(fmt==="raw"){
-    download(`goqii_raw_${ts}.hex`,rawFrames.join("\n")||"(no frames captured)","text/plain");
-  }
-  toast("Download started");
-  $("exportMenu").hidden=true;
-}
-
-/* ── wiring ─────────────────────────────────────────────────────── */
-function init(){
-  const tabs=document.querySelectorAll(".tabs button");
-  tabs.forEach(b=>b.addEventListener("click",()=>{
-    tabs.forEach(x=>x.setAttribute("aria-selected",x===b?"true":"false"));
-    document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
-    $("view-"+b.dataset.view).classList.add("active");
-    // re-render the view after it's visible (charts need nonzero width)
-    requestAnimationFrame(()=>{
-      if(b.dataset.view==="overview")renderOverview();
-      else if(b.dataset.view==="steps")renderSteps();
-      else if(b.dataset.view==="heart")renderHR();
-      else if(b.dataset.view==="sleep")renderSleep();
-      else if(b.dataset.view==="raw")renderRaw();
-    });
-  }));
-  document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>{
-    const target=b.dataset.goto;
-    tabs.forEach(x=>x.setAttribute("aria-selected",x.dataset.view===target?"true":"false"));
-    document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
-    $("view-"+target).classList.add("active");
-    requestAnimationFrame(()=>{
-      if(target==="overview")renderOverview();
-      else if(target==="steps")renderSteps();
-      else if(target==="heart")renderHR();
-      else if(target==="sleep")renderSleep();
-      else if(target==="raw")renderRaw();
-    });
-  }));
-  $("connBtn").onclick=connect;$("connBtn2").onclick=connect2;
-  $("syncBtn").onclick=syncData;$("syncBtn2").onclick=syncData;
-  $("clearBtn").onclick=()=>{GQ.clear();rawFrames=[];rawCount=0;hasData();
-    $("rawStream").innerHTML="";$("rawFrameCount").textContent="0";
-    renderAll();setState(lastState==="down"?"down":"done");toast("Cleared session data");};
-  $("exportBtn").onclick=e=>{e.stopPropagation();$("exportMenu").hidden=!$("exportMenu").hidden;};
-  document.addEventListener("click",()=>$("exportMenu").hidden=true);
-  document.querySelectorAll("#exportMenu button").forEach(b=>b.addEventListener("click",()=>buildExport(b.dataset.fmt)));
-  $("stepPrev").onclick=()=>stepNav(-1);$("stepNext").onclick=()=>stepNav(1);
-  $("stepDay").addEventListener("change",e=>{stepDayIdx=+e.target.value;renderSteps();});
-  $("hrDay").addEventListener("change",e=>{hrDayIdx=+e.target.value;renderHR();});
-  // raw annotation toggle
-  document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener("click",()=>{
-    document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute("aria-selected",x===b?"true":"false"));
-  }));
-  setState("down");
-  renderAll();
-}
-document.addEventListener("DOMContentLoaded",init);
-</script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

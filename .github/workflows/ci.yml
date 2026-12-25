@@ -45,10 +45,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Ensure web/ and docs/ pages are identical and decode.js is referenced
+      - name: Ensure web/ and docs/ are identical and modules are referenced
         run: |
-          cmp web/index.html docs/index.html && echo "web==docs: OK"
-          test -f web/decode.js && echo "decode.js present: OK"
-          grep -q 'src="decode.js"' web/index.html && echo "page loads decode.js: OK"
+          for f in index.html decode.js ui.js app.js; do
+            cmp "web/$f" "docs/$f" && echo "web==docs ($f): OK"
+          done
+          grep -q 'src="decode.js"' web/index.html && echo "loads decode.js: OK"
+          grep -q 'type="module" src="app.js"' web/index.html && echo "loads app.js module: OK"
+          test -f web/ui.js && echo "ui.js present: OK"
   #   - name: Deploy to GitHub Pages (only on main, manual)
   #     uses: actions/configure-pages@v5
