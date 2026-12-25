@@ -196,6 +196,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
+<script src="decode.js"></script>
 <script>
 "use strict";
 const SVC = "0000180f-0000-1000-8000-00805f9b34fb";
@@ -217,7 +218,6 @@ function crc(b){ let s=0; for(const x of b) s+=x; return s&0xFF; }
 function getFrame(a){ a[4]=a.length-5; const o=a.slice(); o.push(crc(o)); return new Uint8Array(o); }
 function query(c){ return getFrame([c[0],c[1],c[2],0,2,0,0]); }
 function dataSyn(n){ return getFrame([0x55,4,1,0,3,0,0,n]); }
-function toHex(b){ return Array.from(b).map(x=>x.toString(16).padStart(2,"0")).join(""); }
 
 const SYNC_TYPES = [
   ["steps",  1, [0x55,4,0x02]],
@@ -230,111 +230,20 @@ const SYNC_TYPES = [
 ];
 const INFO_Q = [[0x55,1,2],[0x55,1,3],[0x55,1,12],[0x55,1,7]];
 
-/* ── THE single accumulator: NEVER fragment on continuation flags ──
-   Just keep ALL payload bytes per sub and split on fe-fe-fe-fe-fe markers,
-   exactly like the Python decoder. Fixes the garbage-year bug. */
-const blobs = {};   // sub -> accumulated payload bytes
-const MARK = [254,254,254,254,254];
+/* Rx stream -> shared decoder (decode.js). Feeding every RX frame keeps the
+   decode core identical to the Python tests. */
 function onFrame(buf){
   if(buf.length<4) return;
   bumpRx();
-  rawFrames.push(toHex(buf));
+  rawFrames.push(GQ.toHex(buf));
+  if(buf.length>9 && buf[0]===0x55 && buf[1]===4) GQ.push(buf);
   logRx(buf);
-  if(buf[0]!==0x55) return;
-  if(buf.length>9 && buf[1]===4){           // data frame
-    const sub=buf[2];
-    const payload=buf.subarray(7, buf.length-1);
-    blobs[sub] = blobs[sub] ? cat(blobs[sub], payload) : new Uint8Array(payload);
-  }
   rawCount++;
 }
-function cat(a,b){ const r=new Uint8Array(a.length+b.length); r.set(a); r.set(b,a.length); return r; }
-
-function splitUnits(blob){
-  const out=[]; let cur=[]; let i=0;
-  while(i<blob.length){
-    if(markerAt(blob,i)){ if(cur.length) out.push(new Uint8Array(cur)); cur=[]; i+=5; }
-    else { cur.push(blob[i]); i++; }
-  }
-  if(cur.length) out.push(new Uint8Array(cur));
-  return out;
-}
-function markerAt(b,i){ for(let k=0;k<5;k++) if(i+k>=b.length||b[i+k]!==MARK[k]) return false; return true; }
-function hexInt(b,i,n){ return parseInt(toHex(b.subarray(i,i+n)),16)||0; }
-
-/* varint — 5-byte safe (Math.pow, not 32-bit <<) */
-function zigzagV(v){ return (v % 2 === 0) ? v/2 : -((v+1)/2); }
-function getVarint(b,i){
-  let j=i; while(j<b.length && (b[j]&0x80)!==0) j++;
-  if(j>=b.length) return [j,0];
-  if(i===j) return [j,zigzagV(b[i])];
-  let v=0; for(let k=i;k<=j;k++) v += (b[k]&0x7f)*Math.pow(2,7*(k-i));
-  return [j,zigzagV(v)];
-}
-function dumpDate(y,mo,d){ if(y<1999||y>2100||mo<1||mo>12||d<1||d>31) return null;
-  return `${y}-${String(mo).padStart(2,"0")}-${String(d).padStart(2,"0")}`; }
-
-/* ── decoders ── */
-function decodeSteps(){
-  const b=blobs[0x82]; if(!b) return [];
-  const days=[];
-  for(const u of splitUnits(b)){
-    if(u.length<5) continue;
-    const y=2000+u[0], mo=u[1], d=u[2];
-    const date=dumpDate(y,mo,d); if(!date) continue;    // drop garbage-year rows
-    const body=u.subarray(5);
-    let steps=0,cal=0,dist=0, prof=[];
-    const n=Math.floor(body.length/6);
-    for(let k=0;k<n;k++){ const s=hexInt(body,k*6,2), c=hexInt(body,k*6+2,2), ds=hexInt(body,k*6+4,2);
-      steps+=s;cal+=c;dist+=ds; prof.push(s); }
-    days.push({date,y,mo,d,steps,cal,dist,prof});
-  }
-  return days.sort((a,b)=>a.y-b.y||a.mo-b.mo||a.d-b.d);
-}
-function decodeSleep(){
-  const b=blobs[0x83]; if(!b) return [];
-  const nights=[];
-  for(const u of splitUnits(b)){
-    let ds=1;
-    while(ds<u.length-1){
-      const sy=2000+u[ds],sm=u[ds+1],sd=u[ds+2],sh=u[ds+3],smi=u[ds+4];
-      const ey=2000+u[ds+5],em=u[ds+6],ed=u[ds+7],eh=u[ds+8],emi=u[ds+9];
-      const sdt=dumpDate(sy,sm,sd), edt=dumpDate(ey,em,ed);
-      if(!sdt||!edt){ ds+=16; continue; }
-      const total=hexInt(u,ds+10,4); const n=hexInt(u,ds+14,2); ds+=16;
-      const st_sum={}; let segs=[];
-      for(let k=0;k<n && ds+5<=u.length;k++){ const st=u[ds], t=hexInt(u,ds+1,4); ds+=5;
-        segs.push({st,t}); st_sum[st]=(st_sum[st]||0)+t; }
-      const light=(st_sum[2]||0)/60, deep=(st_sum[3]||0)/60,
-            rem=(st_sum[6]||0)/60, awake=(st_sum[12]||0)/60;
-      nights.push({start:`${sdt} ${String(sh).padStart(2,"0")}:${String(smi).padStart(2,"0")}`,
-                   end:`${edt} ${String(eh).padStart(2,"0")}:${String(emi).padStart(2,"0")}`,
-                   total, segs, light, deep, rem, awake});
-    }
-  }
-  return nights.sort((a,b)=>a.start.localeCompare(b.start)).reverse();
-}
-function decodeHR(){
-  const b=blobs[0x84]; if(!b) return [];
-  const days=[];
-  for(const u of splitUnits(b)){
-    if(u.length<7) continue;
-    const y=2000+u[0], mo=u[1], d=u[2];
-    const date=dumpDate(y,mo,d); if(!date) continue;    // drop garbage-year units
-    let hr0=u[6];
-    const vals=[hr0]; let ds=7, hr=hr0;
-    while(ds<u.length){
-      let [j,dv]=getVarint(u,ds); ds=j+1; if(ds>=u.length) break;
-      let [k,dh]=getVarint(u,ds); ds=k+1;
-      hr+=dh; vals.push(hr);
-    }
-    const v=vals.filter(x=>x>=30&&x<=220);             // physiological filter
-    if(!v.length) continue;
-    days.push({date,y,mo,d,n:v.length,min:Math.min(...v),max:Math.max(...v),
-               avg:Math.round(v.reduce((a,x)=>a+x,0)/v.length)});
-  }
-  return days.sort((a,b)=>a.y-b.y||a.mo-b.mo||a.d-b.d);
-}
+/* ── decoders (thin wrappers over the shared core) ── */
+function decodeSteps(){ return GQ.decodeSteps(); }
+function decodeSleep(){ return GQ.decodeSleep(); }
+function decodeHR(){ return GQ.decodeHR(); }
 
 /* ── renderers ── */
 function renderSteps(){
@@ -407,9 +316,9 @@ function refreshSummary(){
 function renderAll(){ renderSteps(); renderSleep(); renderHR(); refreshSummary(); }
 
 function logRx(buf){ const d=document.createElement("span"); d.className="rx";
-  d.textContent=`← ${toHex(buf)}\n`; $("raw").appendChild(d); $("raw").scrollTop=1e9; }
+  d.textContent=`← ${GQ.toHex(buf)}\n`; $("raw").appendChild(d); $("raw").scrollTop=1e9; }
 function logTx(buf){ const d=document.createElement("span"); d.className="tx";
-  d.textContent=`→ ${toHex(buf)}\n`; $("raw").appendChild(d); $("raw").scrollTop=1e9; }
+  d.textContent=`→ ${GQ.toHex(buf)}\n`; $("raw").appendChild(d); $("raw").scrollTop=1e9; }
 function setStatus(m,c){ $("status").textContent=m;
   $("status").style.color = c==="ok" ? "var(--accent2)" : c==="warn" ? "var(--warn)" : c==="bad" ? "var(--bad)" : "var(--dim)"; }
 function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("show");
@@ -464,7 +373,7 @@ $("sync").onclick = async ()=>{
   setStatus("Done. Sync again anytime, or connect a fresh watch.","ok");
   syncBtn.textContent="Sync all data"; syncBtn.disabled=false;
 };
-$("clear").onclick = ()=>{ for(const k in blobs) delete blobs[k]; rawCount=0; rawFrames=[];
+$("clear").onclick = ()=>{ GQ.clear(); rawCount=0; rawFrames=[];
   $("raw").innerHTML=""; renderAll(); toast("Cleared"); };
 
 /* ── export ── */
@@ -479,15 +388,15 @@ function download(name, content, mime){
 const pad=n=>String(n).padStart(2,"0");
 
 function exportHRDetail(){ // per-reading rows for CSV
-  const b=blobs[0x84]; if(!b) return [];
+  const b=GQ.getBlob(0x84); if(!b) return [];
   const rows=[];
-  for(const u of splitUnits(b)){
+  for(const u of GQ.markerSplit(b)){
     const y=2000+u[0],mo=u[1],d=u[2],h=u[3],mi=u[4];
-    if(!dumpDate(y,mo,d)) continue;
+    if(y<1999||y>2100||mo<1||mo>12||d<1||d>31) continue;
     let hr=u[6]; let min=h*60+mi; rows.push({t:`${y}-${pad(mo)}-${pad(d)} ${pad(h)}:${pad(mi)}`,bpm:hr});
     let ds=7;
-    while(ds<u.length){ let [j,dv]=getVarint(u,ds); ds=j+1; if(ds>=u.length) break;
-      let [k,dh]=getVarint(u,ds); ds=k+1; min+=dv; hr+=dh;
+    while(ds<u.length){ let [j,dv]=GQ.varint(u,ds); ds=j+1; if(ds>=u.length) break;
+      let [k,dh]=GQ.varint(u,ds); ds=k+1; min+=dv; hr+=dh;
       if(hr>=30&&hr<=220){ const hh=Math.floor(min/60)%24, mm=min%60;
         rows.push({t:`${y}-${pad(mo)}-${pad(d)} ${pad(hh)}:${pad(mm)}`,bpm:hr}); } }
   }

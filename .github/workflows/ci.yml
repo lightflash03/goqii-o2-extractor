@@ -1,0 +1,54 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python:
+    name: Python (pytest + ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install package (dev extras)
+        run: pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check .
+      - name: Test
+        run: pytest -q
+      - name: Self-check CLI decode of sample capture
+        run: |
+          goqii decode --in sample_capture.hex --json /tmp/d.json --date-guard
+          python -c "import json;d=json.load(open('/tmp/d.json'));assert len(d['steps'])==2, d;print('CLI decode OK:',[x['steps'] for x in d['steps']])"
+
+  js:
+    name: JS decode parity test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run shared decode.js against the Python reference contract
+        run: node tests/decode.test.mjs
+
+  build:
+    name: Web app integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Ensure web/ and docs/ pages are identical and decode.js is referenced
+        run: |
+          cmp web/index.html docs/index.html && echo "web==docs: OK"
+          test -f web/decode.js && echo "decode.js present: OK"
+          grep -q 'src="decode.js"' web/index.html && echo "page loads decode.js: OK"
+  #   - name: Deploy to GitHub Pages (only on main, manual)
+  #     uses: actions/configure-pages@v5
